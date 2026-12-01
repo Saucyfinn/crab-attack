@@ -130,4 +130,11 @@ class ObstacleGridTest {
         assertTrue(CrabRules.countScale(9) > CrabRules.countScale(1))
         assertEquals(4, CrabRules.comboMultiplier(9))
     }
+
+    @Test fun towelSwipeDistance() {
+        // A swipe from (0, 0) to (100, 0): a crab at (50, 30) is 30 px off it, one at (130, 0) is 30 px past the end.
+        assertEquals(30f, CrabGame.segmentDistance(50f, 30f, 0f, 0f, 100f, 0f), 1e-4f)
+        assertEquals(30f, CrabGame.segmentDistance(130f, 0f, 0f, 0f, 100f, 0f), 1e-4f)
+        assertEquals(5f, CrabGame.segmentDistance(3f, 4f, 0f, 0f, 0f, 0f), 1e-4f)
+    }
 }

@@ -172,6 +172,7 @@ class CrabGame(private val store: Store) {
     private class Sample(val x: Float, val y: Float, val t: Double)
     private val samples = ArrayList<Sample>()
     private var touching = false
+    private val swatted = HashSet<Any>()
 
     private var lastTime = 0.0
     private var now = 0.0
@@ -618,29 +619,66 @@ class CrabGame(private val store: Store) {
     fun touchBegan(x: Float, y: Float, at: Double) {
         touching = true
         samples.clear()
+        swatted.clear()
         samples.add(Sample(x, y, at))
     }
 
     fun touchMoved(x: Float, y: Float, at: Double) {
         if (!touching) return
+        val prev = samples.last()
         samples.add(Sample(x, y, at))
         if (samples.size > 40) samples.removeAt(0)
-        if (phase == Phase.PLAYING) previewAim()
+        if (phase == Phase.PLAYING) {
+            swat(prev.x, prev.y, x, y)
+            if (swatted.isEmpty()) previewAim() else aimRing?.isHidden = true
+        }
     }
 
     fun touchEnded(x: Float, y: Float, at: Double) {
         if (!touching) return
         touching = false
+        val prev = samples.last()
         samples.add(Sample(x, y, at))
         aimRing?.isHidden = true
         when (phase) {
             Phase.PLACING -> if (reticleAt != null) place()
-            Phase.PLAYING -> flick()?.let { (vel, from) -> throwAmmo(vel, from) }
+            Phase.PLAYING -> {
+                swat(prev.x, prev.y, x, y)
+                // A swipe that swatted crabs was the towel; otherwise an upward flick throws.
+                if (swatted.isEmpty()) flick()?.let { (vel, from) -> throwAmmo(vel, from) }
+            }
             else -> {}
         }
     }
 
     fun touchCancelled() { touching = false; aimRing?.isHidden = true }
+
+    // MARK: The towel
+
+    /** Swats every crab the finger passed over between two points on screen, flinging it the way the swipe went. */
+    private fun swat(ax: Float, ay: Float, bx: Float, by: Float) {
+        val pov = scene.pointOfView ?: return
+        if (abs(bx - ax) + abs(by - ay) < 2f) return
+        val right = pov.worldRight
+        var ahead = (pov.worldFront + pov.worldUp).flat
+        if (ahead.length > 0.01f) ahead = ahead.normalized()
+        // The swipe's direction on screen, laid on the ground: right is right, up the screen is away from you.
+        var push = (right * (bx - ax) + ahead * (ay - by)).flat
+        push = if (push.length > 0.0001f) push.normalized() else Vec3(0f, 0f, -1f)
+        val reach = CrabRules.towelReach * density
+        for (c in crabs) {
+            if (c.dead || c in swatted) continue
+            val centre = Vec3(c.pos.x, c.y + c.kind.radius * 0.6f * s, c.pos.y)
+            val sp = scene.projectPoint(centre)
+            if (sp.z <= 0f || sp.z >= 1f) continue
+            val edge = scene.projectPoint(centre + right * (c.kind.radius * s))
+            val size = sqrt((edge.x - sp.x) * (edge.x - sp.x) + (edge.y - sp.y) * (edge.y - sp.y))
+            if (segmentDistance(sp.x, sp.y, ax, ay, bx, by) <= reach + size) {
+                swatted.add(c)
+                hurt(c, CrabRules.towelDamage, centre - push * 0.2f)
+            }
+        }
+    }
 
     /** The throw the finger's flick asks for: launch velocity and where it leaves the hand. Null if it isn't a flick. */
     private fun flick(): Pair<Vec3, Vec3>? {
@@ -877,7 +915,7 @@ class CrabGame(private val store: Store) {
         val ready = if (ammo.recharge > 0) (1 - ((rechargeUntil - now) / ammo.recharge)).toFloat().coerceIn(0f, 1f) else 1f
         val hint = when (phase) {
             Phase.PLACING -> if (reticleAt == null) "Point your phone at the floor or a table and move it slowly." else ""
-            Phase.PLAYING -> if (round == 1 && roundTime < 8) "Flick up to throw. Harder goes further." else ""
+            Phase.PLAYING -> if (round == 1 && roundTime < 10) "Swipe across crabs to swat them with your towel, or flick up to throw." else ""
             Phase.READY, Phase.CLEARED -> if (surface?.hasDepth == true) "Red tiles: things the crabs will walk round."
                 else "This phone has no depth sensor, so crabs only know about walls and tables it has found."
             Phase.OVER -> ""
@@ -901,6 +939,13 @@ class CrabGame(private val store: Store) {
         fun perpendicular(v: Vec2): Vec2 { val n = v.normalized(); return Vec2(-n.y, n.x) }
         fun distance2(a: Vec2, b: Vec2) = (a - b).length
         fun distance3(a: Vec3, b: Vec3) = (a - b).length
+        fun segmentDistance(px: Float, py: Float, ax: Float, ay: Float, bx: Float, by: Float): Float {
+            val dx = bx - ax; val dy = by - ay
+            val len2 = dx * dx + dy * dy
+            val t = if (len2 > 0) (((px - ax) * dx + (py - ay) * dy) / len2).coerceIn(0f, 1f) else 0f
+            val qx = ax + t * dx - px; val qy = ay + t * dy - py
+            return sqrt(qx * qx + qy * qy)
+        }
         fun distanceXZ(a: Vec3, b: Vec3) = sqrt((a.x - b.x) * (a.x - b.x) + (a.z - b.z) * (a.z - b.z))
         fun turn(from: Float, to: Float, rate: Float): Float {
             var d = to - from

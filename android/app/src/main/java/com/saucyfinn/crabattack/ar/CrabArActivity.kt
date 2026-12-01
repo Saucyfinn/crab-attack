@@ -4,7 +4,10 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.pm.PackageManager
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.opengl.GLES30
@@ -36,6 +39,7 @@ class CrabArActivity : Activity() {
     private lateinit var game: CrabGame
     private lateinit var host: CrabArHost
     private lateinit var surface: GLSurfaceView
+    private lateinit var trail: TrailView
     private var installRequested = false
 
     // Display
@@ -174,6 +178,7 @@ class CrabArActivity : Activity() {
             renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
             setOnTouchListener { _, e ->
                 val x = e.x; val y = e.y; val at = e.eventTime / 1000.0
+                trail.touch(e.actionMasked, x, y, e.eventTime)
                 when (e.actionMasked) {
                     MotionEvent.ACTION_DOWN -> game.send { touchBegan(x, y, at) }
                     MotionEvent.ACTION_MOVE -> game.send { touchMoved(x, y, at) }
@@ -184,6 +189,8 @@ class CrabArActivity : Activity() {
             }
         }
         root.addView(surface)
+        trail = TrailView()
+        root.addView(trail, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
 
         val overlay = FrameLayout(this)
         overlay.fitsSystemWindows = true
@@ -234,13 +241,15 @@ class CrabArActivity : Activity() {
 
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         scanButton = pill("🔍 Scan") { game.send { toggleScan() } }
-        ammoButton = pill("🩴") { game.send { nextAmmo() } }.apply { textSize = 30f; minWidth = dp(76); minHeight = dp(76) }
         moveButton = pill("🏰 Move") { game.send { movePressed() } }
         row.addView(scanButton)
-        row.addView(ammoButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(16); marginEnd = dp(16) })
-        row.addView(moveButton)
+        row.addView(moveButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(16) })
         bottom.addView(row)
         overlay.addView(bottom, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
+        // In the corner, so the middle of the screen, where flicks and swipes start, is free.
+        ammoButton = pill("🩴") { game.send { nextAmmo() } }.apply { textSize = 30f; minWidth = dp(76); minHeight = dp(76) }
+        overlay.addView(ammoButton, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+            Gravity.BOTTOM or Gravity.END).apply { marginEnd = dp(16); bottomMargin = dp(20) })
         return root
     }
 
@@ -261,6 +270,7 @@ class CrabArActivity : Activity() {
         cardSecondary.text = h.secondary
         cardSecondary.visibility = if (h.secondary.isEmpty()) View.GONE else View.VISIBLE
         val playing = h.phase == CrabGame.Phase.PLAYING
+        trail.enabled = playing
         ammoButton.visibility = if (playing) View.VISIBLE else View.GONE
         ammoButton.text = h.ammo.emoji
         ammoButton.alpha = 0.4f + 0.6f * h.ammoReady
@@ -268,6 +278,35 @@ class CrabArActivity : Activity() {
         scanButton.visibility = if (placing || playing) View.GONE else View.VISIBLE
         scanButton.text = if (h.scanOn) "🔍 Hide scan" else "🔍 Scan"
         moveButton.visibility = if (h.phase == CrabGame.Phase.READY) View.VISIBLE else View.GONE
+    }
+
+    /** The towel's swish: a short trail behind the finger while playing. Doesn't take touches. */
+    private inner class TrailView : View(this@CrabArActivity) {
+        var enabled = false
+        private val points = ArrayList<Triple<Float, Float, Long>>()
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(215, 255, 189, 132); style = Paint.Style.STROKE
+            strokeWidth = dp(14).toFloat(); strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
+        }
+        private val path = Path()
+
+        fun touch(action: Int, x: Float, y: Float, time: Long) {
+            when (action) {
+                MotionEvent.ACTION_DOWN -> { points.clear(); points.add(Triple(x, y, time)) }
+                MotionEvent.ACTION_MOVE -> points.add(Triple(x, y, time))
+                else -> points.clear()
+            }
+            points.removeAll { time - it.third > 150 }
+            invalidate()
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            if (!enabled || points.size < 2) return
+            path.reset()
+            path.moveTo(points[0].first, points[0].second)
+            for (p in points.drop(1)) path.lineTo(p.first, p.second)
+            canvas.drawPath(path, paint)
+        }
     }
 
     private fun hideSystemBars() {

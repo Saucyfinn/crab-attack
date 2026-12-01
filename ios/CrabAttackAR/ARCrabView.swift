@@ -47,6 +47,8 @@ struct ARCrabView: View {
         }
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
+        // Flicks often start at the bottom edge: keep them for the game, not the Home gesture.
+        .defersSystemGestures(on: .all)
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { game.resume() } else { game.pause() }
         }
@@ -83,11 +85,14 @@ struct ARCrabView: View {
         .background(Color(red: 22 / 255, green: 60 / 255, blue: 70 / 255).opacity(0.9), in: RoundedRectangle(cornerRadius: 24))
     }
 
+    /// Buttons sit to the sides, so the middle of the screen, where flicks and swipes start, is free.
     @ViewBuilder private func bottomRow(_ h: ARCrabHud) -> some View {
         HStack(spacing: 16) {
             if h.phase == .ready || h.phase == .cleared || h.phase == .over {
                 pill(h.scanOn ? "🔍 Hide scan" : "🔍 Scan") { game.toggleScan() }
             }
+            if h.phase == .ready { pill("🏰 Move") { game.movePressed() } }
+            Spacer()
             if h.phase == .playing {
                 Button { game.nextAmmo() } label: {
                     Text(h.ammo.emoji).font(.system(size: 38))
@@ -99,8 +104,8 @@ struct ARCrabView: View {
                 .opacity(0.4 + 0.6 * h.ammoReady)
                 .accessibilityLabel("Change what you throw: \(h.ammo.label)")
             }
-            if h.phase == .ready { pill("🏰 Move") { game.movePressed() } }
         }
+        .frame(maxWidth: .infinity)
     }
 
     private func pill(_ text: String, primary: Bool = false, action: @escaping () -> Void) -> some View {

@@ -102,4 +102,10 @@ enum CrabRules {
 
     /// Throws leave the hand at this angle above level.
     static let launchAngleDegrees: Float = 38
+
+    /// The towel, as in the beach game: swipe across crabs on screen to swat them. A crab is hit when the swipe
+    /// passes within this many points of it (or of its edge, for big crabs close up). A swipe that swats something
+    /// doesn't also throw.
+    static let towelReach: Float = 40
+    static let towelDamage = 1
 }

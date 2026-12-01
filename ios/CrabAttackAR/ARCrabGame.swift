@@ -123,6 +123,8 @@ final class ARCrabGame: NSObject, ObservableObject, ARSCNViewDelegate {
     private var lastKill: TimeInterval = -10
     private var samples: [(p: CGPoint, t: TimeInterval)] = []
     private var touching = false
+    private var swatted = Set<ObjectIdentifier>()
+    private let trail = CAShapeLayer()
 
     private var lastTick: TimeInterval = 0
     private var now: TimeInterval = 0
@@ -141,6 +143,13 @@ final class ARCrabGame: NSObject, ObservableObject, ARSCNViewDelegate {
         press.minimumPressDuration = 0
         press.cancelsTouchesInView = false
         view.addGestureRecognizer(press)
+        // The towel's swish: a short trail behind the finger.
+        trail.strokeColor = UIColor(red: 1, green: 189 / 255, blue: 132 / 255, alpha: 0.85).cgColor
+        trail.fillColor = nil
+        trail.lineWidth = 14
+        trail.lineCap = .round
+        trail.lineJoin = .round
+        view.layer.addSublayer(trail)
         guard Self.supported else {
             message = "AR needs a real iPhone. It won't run in the Simulator."
             return
@@ -668,25 +677,87 @@ final class ARCrabGame: NSObject, ObservableObject, ARSCNViewDelegate {
         case .began:
             touching = true
             samples = [(p, t)]
+            swatted.removeAll()
+            drawTrail()
         case .changed:
-            guard touching else { return }
+            guard touching, let prev = samples.last?.p else { return }
             samples.append((p, t))
             if samples.count > 40 { samples.removeFirst() }
-            if phase == .playing { previewAim() }
+            if phase == .playing {
+                swat(from: prev, to: p)
+                if swatted.isEmpty { previewAim() } else { aimRing?.isHidden = true }
+            }
+            drawTrail()
         case .ended:
             guard touching else { return }
             touching = false
+            let prev = samples.last?.p ?? p
             samples.append((p, t))
             aimRing?.isHidden = true
+            fadeTrail()
             switch phase {
             case .placing: if reticleAt != nil, let first = samples.first, hypot(p.x - first.p.x, p.y - first.p.y) < 20 { place() }
-            case .playing: if let shot = flick() { throwAmmo(vel: shot.0, from: shot.1) }
+            case .playing:
+                swat(from: prev, to: p)
+                // A swipe that swatted crabs was the towel; otherwise an upward flick throws.
+                if swatted.isEmpty, let shot = flick() { throwAmmo(vel: shot.0, from: shot.1) }
             default: break
             }
         default:
             touching = false
             aimRing?.isHidden = true
+            fadeTrail()
         }
+    }
+
+    // MARK: The towel
+
+    /// Swats every crab the finger passed over between two points on screen, flinging it the way the swipe went.
+    private func swat(from a: CGPoint, to b: CGPoint) {
+        guard let view, let pov = view.pointOfView, hypot(b.x - a.x, b.y - a.y) > 2 else { return }
+        let right = pov.simdWorldRight
+        var ahead = pov.simdWorldFront + pov.simdWorldUp
+        ahead.y = 0
+        // The swipe's direction on screen, laid on the ground: right is right, up the screen is away from you.
+        var push = right * Float(b.x - a.x) + (simd_length(ahead) > 0.01 ? simd_normalize(ahead) : ahead) * Float(a.y - b.y)
+        push.y = 0
+        push = simd_length(push) > 0.0001 ? simd_normalize(push) : SIMD3(0, 0, -1)
+        for c in crabs where !c.dead && !swatted.contains(ObjectIdentifier(c)) {
+            let centre = SIMD3(c.pos.x, c.y + c.kind.radius * 0.6 * s, c.pos.y)
+            let sp = view.projectPoint(SCNVector3(centre))
+            guard sp.z > 0 && sp.z < 1 else { continue }
+            let edge = view.projectPoint(SCNVector3(centre + right * (c.kind.radius * s)))
+            let size = hypot(CGFloat(edge.x - sp.x), CGFloat(edge.y - sp.y))
+            if Self.distance(CGPoint(x: CGFloat(sp.x), y: CGFloat(sp.y)), toSegment: a, b) <= CGFloat(CrabRules.towelReach) + size {
+                swatted.insert(ObjectIdentifier(c))
+                hurt(c, damage: CrabRules.towelDamage, from: centre - push * 0.2)
+            }
+        }
+    }
+
+    private static func distance(_ p: CGPoint, toSegment a: CGPoint, _ b: CGPoint) -> CGFloat {
+        let dx = b.x - a.x, dy = b.y - a.y
+        let len2 = dx * dx + dy * dy
+        let t = len2 > 0 ? max(0, min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2)) : 0
+        return hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy))
+    }
+
+    private func drawTrail() {
+        guard phase == .playing, let last = samples.last else { trail.path = nil; return }
+        let recent = samples.filter { last.t - $0.t < 0.15 }
+        let path = UIBezierPath()
+        if let first = recent.first { path.move(to: first.p); for sample in recent.dropFirst() { path.addLine(to: sample.p) } }
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        trail.opacity = 1
+        trail.path = path.cgPath
+        CATransaction.commit()
+    }
+
+    private func fadeTrail() {
+        CATransaction.begin()
+        CATransaction.setAnimationDuration(0.2)
+        trail.opacity = 0
+        CATransaction.commit()
     }
 
     /// The throw the finger's flick asks for: launch velocity and where it leaves the hand. Nil if it isn't a flick.
@@ -928,7 +999,7 @@ final class ARCrabGame: NSObject, ObservableObject, ARSCNViewDelegate {
         let hint: String
         switch phase {
         case .placing: hint = reticleAt == nil ? "Point your phone at the floor or a table and move it slowly." : ""
-        case .playing: hint = round == 1 && roundTime < 8 ? "Flick up to throw. Harder goes further." : ""
+        case .playing: hint = round == 1 && roundTime < 10 ? "Swipe across crabs to swat them with your towel, or flick up to throw." : ""
         case .ready, .cleared: hint = Self.lidar ? "Red tiles: things the LiDAR scanner found. Crabs walk round them."
             : "No LiDAR on this iPhone, so crabs only know about walls and things it has tracked."
         case .over: hint = ""

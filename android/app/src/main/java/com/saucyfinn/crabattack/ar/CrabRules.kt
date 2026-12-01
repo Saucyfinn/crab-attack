@@ -94,4 +94,11 @@ object CrabRules {
 
     /** Throws leave the hand at this angle above level. */
     const val launchAngleDegrees = 38f
+
+    /**
+     * The towel, as in the beach game: swipe across crabs on screen to swat them. A crab is hit when the swipe passes
+     * within this many dp of it (or of its edge, for big crabs close up). A swipe that swats something doesn't also throw.
+     */
+    const val towelReach = 40f
+    const val towelDamage = 1
 }
