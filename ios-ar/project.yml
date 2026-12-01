@@ -1,0 +1,37 @@
+# Crab Attack AR, a separate iPhone app from Crab Attack (ios/). CrabAttackAR.xcodeproj is committed; after editing
+# this file, regenerate it with `xcodegen` (brew install xcodegen) run in this folder.
+name: CrabAttackAR
+options:
+  bundleIdPrefix: com.saucyfinn
+  xcodeVersion: "27.0"
+  deploymentTarget:
+    iOS: "17.0"
+targets:
+  CrabAttackAR:
+    type: application
+    platform: iOS
+    scheme: {}
+    sources:
+      - CrabAttackAR
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.saucyfinn.CrabAttackAR
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: YBDN2BGLMW
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Crab Attack AR
+        INFOPLIST_KEY_NSCameraUsageDescription: Crab Attack AR uses the camera to put crabs and your sandcastle in your room.
+        INFOPLIST_KEY_UIRequiredDeviceCapabilities: arkit
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_UIStatusBarHidden: YES
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.arcade-games
+        ENABLE_USER_SCRIPT_SANDBOXING: YES
+        STRING_CATALOG_GENERATE_SYMBOLS: YES

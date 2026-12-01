@@ -10,13 +10,6 @@
 		52D6B2FB98EC6672191E93E8 /* CrabAttackApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9DAC371FA23F752A9DE67581 /* CrabAttackApp.swift */; };
 		764E03DEB0747849C0DAE8BF /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C846F5534C87CD4A2C0CD936 /* Assets.xcassets */; };
 		A9BAF39FBC3D967215213D0D /* index.html in Resources */ = {isa = PBXBuildFile; fileRef = C8EC402C8ADEF43C3A5312B3 /* index.html */; };
-		0E7152EA8FFFB2584280E1B6 /* CrabAttackARApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46E4D4C32315F92B938C172E /* CrabAttackARApp.swift */; };
-		AE85A5C3C7E211BDEB1E440E /* ARCrabRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = 453D3CC61A11D191FC5F4E38 /* ARCrabRules.swift */; };
-		243A4FB83154EE3385EEB167 /* ARCrabGrid.swift in Sources */ = {isa = PBXBuildFile; fileRef = 649FF9992E65103D088537B2 /* ARCrabGrid.swift */; };
-		48AF77B611E0EA165CE115D4 /* ARCrabModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = E68D8B67C3F7D272C2B25BA5 /* ARCrabModels.swift */; };
-		661E1A7871C7707A54EE987E /* ARCrabGame.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0D7415FAB4B2C54164263C4 /* ARCrabGame.swift */; };
-		DA7E0166403F15DCD7E59CAF /* ARCrabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5908CB6B1644EF41173B1014 /* ARCrabView.swift */; };
-		316C1BA59CAEA0F3266C9B54 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 56BAA11A947A0A8BAD55818B /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -26,14 +19,6 @@
 		9DAC371FA23F752A9DE67581 /* CrabAttackApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CrabAttackApp.swift; sourceTree = "<group>"; };
 		C846F5534C87CD4A2C0CD936 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		C8EC402C8ADEF43C3A5312B3 /* index.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = index.html; sourceTree = "<group>"; };
-		46E4D4C32315F92B938C172E /* CrabAttackARApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CrabAttackARApp.swift; sourceTree = "<group>"; };
-		453D3CC61A11D191FC5F4E38 /* ARCrabRules.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ARCrabRules.swift; sourceTree = "<group>"; };
-		649FF9992E65103D088537B2 /* ARCrabGrid.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ARCrabGrid.swift; sourceTree = "<group>"; };
-		E68D8B67C3F7D272C2B25BA5 /* ARCrabModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ARCrabModels.swift; sourceTree = "<group>"; };
-		B0D7415FAB4B2C54164263C4 /* ARCrabGame.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ARCrabGame.swift; sourceTree = "<group>"; };
-		5908CB6B1644EF41173B1014 /* ARCrabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ARCrabView.swift; sourceTree = "<group>"; };
-		56BAA11A947A0A8BAD55818B /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		DDAE2FFBE47C4EC793B2CDC1 /* CrabAttackAR.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = CrabAttackAR.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -42,7 +27,6 @@
 			children = (
 				887976AE71864F520B7F39EF /* crab-attack */,
 				6F12851E3E890E87066448C7 /* CrabAttack */,
-				454D21CAE19DBF5819E873EA /* CrabAttackAR */,
 				B2BB2E17DAC8C35E0D4AFBBA /* Products */,
 			);
 			sourceTree = "<group>";
@@ -71,23 +55,8 @@
 			isa = PBXGroup;
 			children = (
 				8D8FE7971B155FFBF2E4CFD1 /* CrabAttack.app */,
-				DDAE2FFBE47C4EC793B2CDC1 /* CrabAttackAR.app */,
 			);
 			name = Products;
-			sourceTree = "<group>";
-		};
-		454D21CAE19DBF5819E873EA /* CrabAttackAR */ = {
-			isa = PBXGroup;
-			children = (
-				56BAA11A947A0A8BAD55818B /* Assets.xcassets */,
-				46E4D4C32315F92B938C172E /* CrabAttackARApp.swift */,
-				453D3CC61A11D191FC5F4E38 /* ARCrabRules.swift */,
-				649FF9992E65103D088537B2 /* ARCrabGrid.swift */,
-				E68D8B67C3F7D272C2B25BA5 /* ARCrabModels.swift */,
-				B0D7415FAB4B2C54164263C4 /* ARCrabGame.swift */,
-				5908CB6B1644EF41173B1014 /* ARCrabView.swift */,
-			);
-			path = CrabAttackAR;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -111,24 +80,6 @@
 			productReference = 8D8FE7971B155FFBF2E4CFD1 /* CrabAttack.app */;
 			productType = "com.apple.product-type.application";
 		};
-		FF94F1DCB89CEF3236432D59 /* CrabAttackAR */ = {
-			isa = PBXNativeTarget;
-			buildConfigurationList = 7CFCF883D42700DA6BB10D35 /* Build configuration list for PBXNativeTarget "CrabAttackAR" */;
-			buildPhases = (
-				E163635F94FF2567E80DDC83 /* Sources */,
-				4AA7E941B73905F22B29464C /* Resources */,
-			);
-			buildRules = (
-			);
-			dependencies = (
-			);
-			name = CrabAttackAR;
-			packageProductDependencies = (
-			);
-			productName = CrabAttackAR;
-			productReference = DDAE2FFBE47C4EC793B2CDC1 /* CrabAttackAR.app */;
-			productType = "com.apple.product-type.application";
-		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -138,10 +89,6 @@
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 2700;
 				TargetAttributes = {
-					FF94F1DCB89CEF3236432D59 = {
-						DevelopmentTeam = YBDN2BGLMW;
-						ProvisioningStyle = Automatic;
-					};
 					8460EB66CD9797D4C3B41F4B = {
 						DevelopmentTeam = YBDN2BGLMW;
 						ProvisioningStyle = Automatic;
@@ -163,7 +110,6 @@
 			projectRoot = "";
 			targets = (
 				8460EB66CD9797D4C3B41F4B /* CrabAttack */,
-				FF94F1DCB89CEF3236432D59 /* CrabAttackAR */,
 			);
 		};
 /* End PBXProject section */
@@ -178,14 +124,6 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		4AA7E941B73905F22B29464C /* Resources */ = {
-			isa = PBXResourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-				316C1BA59CAEA0F3266C9B54 /* Assets.xcassets in Resources */,
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -194,19 +132,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				52D6B2FB98EC6672191E93E8 /* CrabAttackApp.swift in Sources */,
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-		E163635F94FF2567E80DDC83 /* Sources */ = {
-			isa = PBXSourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-				0E7152EA8FFFB2584280E1B6 /* CrabAttackARApp.swift in Sources */,
-				AE85A5C3C7E211BDEB1E440E /* ARCrabRules.swift in Sources */,
-				243A4FB83154EE3385EEB167 /* ARCrabGrid.swift in Sources */,
-				48AF77B611E0EA165CE115D4 /* ARCrabModels.swift in Sources */,
-				661E1A7871C7707A54EE987E /* ARCrabGame.swift in Sources */,
-				DA7E0166403F15DCD7E59CAF /* ARCrabView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -396,70 +321,6 @@
 			};
 			name = Release;
 		};
-		71EA372AC35A5005DEB98ED2 /* Debug */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = YBDN2BGLMW;
-				ENABLE_USER_SCRIPT_SANDBOXING = YES;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "Crab Attack AR";
-				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
-				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.arcade-games";
-				INFOPLIST_KEY_NSCameraUsageDescription = "Crab Attack AR uses the camera to put crabs and your sandcastle in your room.";
-				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
-				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_UIRequiredDeviceCapabilities = arkit;
-				INFOPLIST_KEY_UIStatusBarHidden = YES;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/Frameworks",
-				);
-				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.saucyfinn.CrabAttackAR;
-				SDKROOT = iphoneos;
-				STRING_CATALOG_GENERATE_SYMBOLS = YES;
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = 1;
-			};
-			name = Debug;
-		};
-		D7A3E38D623EA2CE6EAA0311 /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = YBDN2BGLMW;
-				ENABLE_USER_SCRIPT_SANDBOXING = YES;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "Crab Attack AR";
-				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
-				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.arcade-games";
-				INFOPLIST_KEY_NSCameraUsageDescription = "Crab Attack AR uses the camera to put crabs and your sandcastle in your room.";
-				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
-				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_UIRequiredDeviceCapabilities = arkit;
-				INFOPLIST_KEY_UIStatusBarHidden = YES;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/Frameworks",
-				);
-				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.saucyfinn.CrabAttackAR;
-				SDKROOT = iphoneos;
-				STRING_CATALOG_GENERATE_SYMBOLS = YES;
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = 1;
-			};
-			name = Release;
-		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -477,15 +338,6 @@
 			buildConfigurations = (
 				06B530C4C0CA60DB84015689 /* Debug */,
 				7F272CDA0A9DC04751FE7A67 /* Release */,
-			);
-			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Debug;
-		};
-		7CFCF883D42700DA6BB10D35 /* Build configuration list for PBXNativeTarget "CrabAttackAR" */ = {
-			isa = XCConfigurationList;
-			buildConfigurations = (
-				71EA372AC35A5005DEB98ED2 /* Debug */,
-				D7A3E38D623EA2CE6EAA0311 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;

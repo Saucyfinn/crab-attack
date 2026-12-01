@@ -303,7 +303,7 @@ function fit(){const r=canvas.getBoundingClientRect(),d=Math.min(2,globalThis.de
 // Installable web app: work offline once loaded, and offer an install button where the browser supports it.
 if(/^https?:/.test(globalThis.location?.protocol)&&globalThis.navigator?.serviceWorker)navigator.serviceWorker.register('sw.js').catch(()=>{});
 // Crab Attack AR: on Android the app opens an AR game in your room (android/.../ar/) and adds window.crabARNative.
-// On iPhone, Crab Attack AR is a separate app (ios/CrabAttackAR/), so the iPhone game shows no AR button. The web has no AR.
+// On iPhone, Crab Attack AR is a separate app (ios-ar/), so the iPhone game shows no AR button. The web has no AR.
 function arAvailable(){try{return !!(globalThis.crabAR?.available||globalThis.crabARNative?.available?.())}catch{return false}}
 $('#arPlay').onclick=()=>{try{if(globalThis.webkit?.messageHandlers?.ar)webkit.messageHandlers.ar.postMessage({start:true});else globalThis.crabARNative?.start()}catch{}};
 let installPrompt=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;$('#install').hidden=false});

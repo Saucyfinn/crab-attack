@@ -1,0 +1,21 @@
+# Builds the Crab Attack AR iPhone app (ios-ar/, a separate app from Crab Attack) without signing for pull
+# requests that change it, so Swift errors show up before merging.
+name: Crab Attack AR iOS build check
+
+on:
+  pull_request:
+    paths: ['ios-ar/**', .github/workflows/ios-ar-build.yml]
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Build the app without signing
+        run: |
+          xcodebuild -version
+          xcodebuild build \
+            -project ios-ar/CrabAttackAR.xcodeproj -scheme CrabAttackAR -configuration Release \
+            -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO
