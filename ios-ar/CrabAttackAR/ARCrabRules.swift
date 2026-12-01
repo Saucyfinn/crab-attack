@@ -109,3 +109,51 @@ enum CrabRules {
     static let towelReach: Float = 40
     static let towelDamage = 1
 }
+
+/// How hard the beach is, as in the beach game. Each keeps its own best score and best round.
+enum ARMode: Int, CaseIterable {
+    case sunbathing, beachSports, lifeguard
+
+    var name: String { switch self { case .sunbathing: "Sunbathing"; case .beachSports: "Beach sports"; case .lifeguard: "Lifeguard" } }
+    var icon: String { switch self { case .sunbathing: "🏖️"; case .beachSports: "🏐"; case .lifeguard: "🛟" } }
+    var trait: String {
+        switch self {
+        case .sunbathing: "Easy: smaller, slower hordes with more time between them."
+        case .beachSports: "Hard: the full beach, as designed."
+        case .lifeguard: "Expert: bigger, faster hordes and less time to breathe."
+        }
+    }
+    /// Crabs per surge, seconds between surges, and crab speed, against Beach sports.
+    var pack: Float { switch self { case .sunbathing: 0.75; case .beachSports: 1; case .lifeguard: 1.1 } }
+    var gap: Double { switch self { case .sunbathing: 1.4; case .beachSports: 1; case .lifeguard: 0.85 } }
+    var speed: Float { switch self { case .sunbathing: 0.85; case .beachSports: 1; case .lifeguard: 1.05 } }
+    /// Where its records are kept (Beach sports keeps the plain keys).
+    func key(_ k: String) -> String { self == .beachSports ? k : k + "-" + ["sun", "sports", "lifeguard"][rawValue] }
+}
+
+/// Your towel, as in the beach game: how far away a swat reaches, how wide a swipe hits, and how hard.
+enum ARTowel: Int, CaseIterable {
+    case beach, pool, bathSheet, wet
+
+    var name: String { switch self { case .beach: "Beach towel"; case .pool: "Pool towel"; case .bathSheet: "Bath sheet"; case .wet: "Wet towel" } }
+    var trait: String {
+        switch self {
+        case .beach: "All-rounder."
+        case .pool: "Longest reach, but narrow swipes."
+        case .bathSheet: "Widest swipes, but short."
+        case .wet: "Short, but one swat clears a shell crab."
+        }
+    }
+    /// Metres from the phone a swat reaches.
+    var reach: Float { switch self { case .beach: 2.5; case .pool: 3.5; case .bathSheet: 2.0; case .wet: 2.2 } }
+    /// Points either side of the swipe that still hit.
+    var width: Float { switch self { case .beach: 40; case .pool: 28; case .bathSheet: 56; case .wet: 38 } }
+    var damage: Int { self == .wet ? 2 : 1 }
+    /// Colours, as in the beach game.
+    var colour: (UInt32, UInt32) {
+        switch self {
+        case .beach: (0x4fb8ad, 0xfff1ca); case .pool: (0x4f7fd8, 0xeaf1ff)
+        case .bathSheet: (0xf08a4b, 0xffe2b8); case .wet: (0x2e7f95, 0xa9dbe6)
+        }
+    }
+}

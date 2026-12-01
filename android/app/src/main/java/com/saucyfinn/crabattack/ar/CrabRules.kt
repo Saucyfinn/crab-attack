@@ -102,3 +102,27 @@ object CrabRules {
     const val towelReach = 40f
     const val towelDamage = 1
 }
+
+/**
+ * How hard the beach is, as in the beach game (the same order as its `modes`, so the start screen's choice carries over).
+ * `pack`, `gap` and `speed` scale crabs per surge, seconds between surges and crab speed against Beach sports.
+ */
+enum class ArMode(val id: String, val pack: Float, val gap: Double, val speed: Float) {
+    SUNBATHING("sun", 0.75f, 1.4, 0.85f),
+    BEACH_SPORTS("sports", 1f, 1.0, 1f),
+    LIFEGUARD("lifeguard", 1.1f, 0.85, 1.05f);
+
+    /** Where its records are kept (Beach sports keeps the plain keys). */
+    fun key(k: String) = if (this == BEACH_SPORTS) k else "$k-$id"
+}
+
+/**
+ * Your towel, as in the beach game (the same order as its `towels`): how far from the phone a swat reaches (metres), how
+ * wide a swipe hits (dp either side) and how hard.
+ */
+enum class ArTowel(val reach: Float, val width: Float, val damage: Int) {
+    BEACH(2.5f, 40f, 1),
+    POOL(3.5f, 28f, 1),
+    BATH_SHEET(2.0f, 56f, 1),
+    WET(2.2f, 38f, 2),
+}

@@ -3,6 +3,33 @@ import SceneKit
 import SwiftUI
 import UIKit
 
+/// Vibration, which the landing page's 📳 button turns on and off.
+enum Haptics {
+    static var on: Bool {
+        get { UserDefaults.standard.object(forKey: "crabAR-haptics") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "crabAR-haptics") }
+    }
+    static func impact(_ style: UIImpactFeedbackGenerator.FeedbackStyle) { if on { UIImpactFeedbackGenerator(style: style).impactOccurred() } }
+    static func notify(_ type: UINotificationFeedbackGenerator.FeedbackType) { if on { UINotificationFeedbackGenerator().notificationOccurred(type) } }
+}
+
+/// A game left part-way through, so the landing page can offer Continue. Kept per difficulty.
+struct ARSavedGame {
+    var round: Int
+    var score: Int
+
+    static func load(_ mode: ARMode) -> ARSavedGame? {
+        let d = UserDefaults.standard
+        let r = d.integer(forKey: mode.key("crabAR-savedRound"))
+        return r > 0 ? ARSavedGame(round: r, score: d.integer(forKey: mode.key("crabAR-savedScore"))) : nil
+    }
+    static func save(_ game: ARSavedGame?, _ mode: ARMode) {
+        let d = UserDefaults.standard
+        d.set(game?.round ?? 0, forKey: mode.key("crabAR-savedRound"))
+        d.set(game?.score ?? 0, forKey: mode.key("crabAR-savedScore"))
+    }
+}
+
 /// What the on-screen display shows.
 struct ARCrabHud: Equatable {
     enum Phase { case placing, ready, playing, cleared, over }
@@ -24,6 +51,7 @@ struct ARCrabHud: Equatable {
     var secondary = ""
     var canPlace = false
     var lidar = false
+    var paused = false
     /// Markers at the screen's edge pointing to crabs you can't see.
     var arrows: [Arrow] = []
 
@@ -43,6 +71,19 @@ struct ARCrabHud: Equatable {
 final class ARCrabGame: NSObject, ObservableObject, ARSCNViewDelegate {
     @Published private(set) var hud = ARCrabHud()
 
+    let mode: ARMode
+    let towel: ARTowel
+    /// The round (and score) the castle starts at: 1, or where a saved game left off.
+    private var startAt: ARSavedGame
+
+    init(mode: ARMode = .beachSports, towel: ARTowel = .beach, from saved: ARSavedGame? = nil) {
+        self.mode = mode
+        self.towel = towel
+        startAt = saved ?? ARSavedGame(round: 1, score: 0)
+        super.init()
+        best = UserDefaults.standard.integer(forKey: mode.key("crabAR-best"))
+    }
+
     static let lidar = ARWorldTrackingConfiguration.supportsSceneReconstruction(.mesh)
     static var supported: Bool { ARWorldTrackingConfiguration.isSupported }
 
@@ -57,7 +98,8 @@ final class ARCrabGame: NSObject, ObservableObject, ARSCNViewDelegate {
     private var score = 0
     private var scoreAtRoundStart = 0
     private var hearts = CrabRules.hearts
-    private var best = UserDefaults.standard.integer(forKey: "crabAR-best")
+    private var best = 0
+    private var paused = false
     private var message = ""
     private var messageUntil: TimeInterval = 0
     private var title = "", detail = "", primary = "", secondary = ""
@@ -207,6 +249,7 @@ final class ARCrabGame: NSObject, ObservableObject, ARSCNViewDelegate {
         let dt = lastTick == 0 ? 0 : min(time - lastTick, 0.05)
         guard dt >= 0 else { return }
         lastTick = time
+        if paused { return }
         now += dt
         switch phase {
         case .placing: updateReticle()
@@ -354,8 +397,9 @@ final class ARCrabGame: NSObject, ObservableObject, ARSCNViewDelegate {
         grid = ARCrabGrid(centreX: at.x, centreZ: at.z, surfaceY: at.y, scale: s, onTable: onTable)
         grid?.commit()
         mapTimer = 0
-        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-        startRound(1, fresh: true)
+        Haptics.impact(.medium)
+        score = startAt.score
+        startRound(startAt.round, fresh: false)
     }
 
     // MARK: Rounds
@@ -373,6 +417,7 @@ final class ARCrabGame: NSObject, ObservableObject, ARSCNViewDelegate {
         detail = r.news + (n == 1 ? "\n\nWalk round the castle first, so the crabs know their way round your furniture." : "")
         primary = "Start round"
         secondary = ""
+        saveProgress()
     }
 
     private func begin() {
@@ -382,7 +427,7 @@ final class ARCrabGame: NSObject, ObservableObject, ARSCNViewDelegate {
         surgesDone = 0
         surgeIn = 1.5
         pending.removeAll()
-        popupsLeft = Int(Float(r.popups) * CrabRules.countScale(round))
+        popupsLeft = Int(Float(r.popups) * CrabRules.countScale(round) * mode.pack)
         popupIn = 1
         roundTime = 0
         notice("Round \(round) · \(r.name)")
@@ -396,17 +441,17 @@ final class ARCrabGame: NSObject, ObservableObject, ARSCNViewDelegate {
             if popupsLeft > 0 && popupIn <= 0 {
                 popupsLeft -= 1
                 spawnPopup()
-                let total = max(1, Int(Float(r.popups) * CrabRules.countScale(round)))
+                let total = max(1, Int(Float(r.popups) * CrabRules.countScale(round) * mode.pack))
                 let progress = 1 - Double(popupsLeft) / Double(total)
-                popupIn = (1.2 - 0.6 * progress) / Double(CrabRules.speedScale(round))
+                popupIn = (1.2 - 0.6 * progress) * mode.gap / Double(CrabRules.speedScale(round))
             }
             if popupsLeft == 0 && !crabs.contains(where: { !$0.dead }) { roundCleared() }
             return
         }
         surgeIn -= dt
         if surgeIn <= 0 && surgesDone < r.surges {
-            surgeIn = r.gap
-            let count = max(1, Int(Float(r.perSurge) * CrabRules.countScale(round)))
+            surgeIn = r.gap * mode.gap
+            let count = max(1, Int(Float(r.perSurge) * CrabRules.countScale(round) * mode.pack))
             let half = r.arc * .pi / 180
             let centre = Float.random(in: -1...1) * half
             let last = surgesDone >= r.surges - 2
@@ -503,7 +548,8 @@ final class ARCrabGame: NSObject, ObservableObject, ARSCNViewDelegate {
         detail = "+\(bonus) for the castle (\(hearts) ❤️ left)\nNext: \(next.name)" + (unlock.map { "\nNew: \($0.emoji) \($0.label)" } ?? "")
         primary = "Next round"
         secondary = ""
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        saveProgress()
+        Haptics.notify(.success)
     }
 
     private func gameOver() {
@@ -515,12 +561,12 @@ final class ARCrabGame: NSObject, ObservableObject, ARSCNViewDelegate {
         secondary = "Start over"
         pending.removeAll()
         castle?.runAction(.scale(to: CGFloat(s * 0.6), duration: 0.5))
-        UINotificationFeedbackGenerator().notificationOccurred(.error)
+        Haptics.notify(.error)
     }
 
     private func saveBest() {
-        if score > best { best = score; UserDefaults.standard.set(best, forKey: "crabAR-best") }
-        if round > UserDefaults.standard.integer(forKey: "crabAR-bestRound") { UserDefaults.standard.set(round, forKey: "crabAR-bestRound") }
+        if score > best { best = score; UserDefaults.standard.set(best, forKey: mode.key("crabAR-best")) }
+        if round > UserDefaults.standard.integer(forKey: mode.key("crabAR-bestRound")) { UserDefaults.standard.set(round, forKey: mode.key("crabAR-bestRound")) }
     }
 
     private func clearCrabs() {
@@ -566,7 +612,7 @@ final class ARCrabGame: NSObject, ObservableObject, ARSCNViewDelegate {
                 let target = c.path.flatMap { c.step < $0.count ? $0[c.step] : nil } ?? goal
                 let to = target - c.pos
                 let dist = simd_length(to)
-                let speed = c.kind.speed * s * wet * CrabRules.speedScale(round) * (c.climbing ? 0.6 : 1)
+                let speed = c.kind.speed * s * wet * CrabRules.speedScale(round) * mode.speed * (c.climbing ? 0.6 : 1)
                 let stepLen = speed * fdt
                 if dist <= stepLen {
                     c.pos = target
@@ -634,7 +680,7 @@ final class ARCrabGame: NSObject, ObservableObject, ARSCNViewDelegate {
         castle?.runAction(.sequence([.moveBy(x: k, y: 0, z: 0, duration: 0.05), .moveBy(x: -2 * k, y: 0, z: 0, duration: 0.1),
                                      .moveBy(x: k, y: 0, z: 0, duration: 0.05)]))
         sandPuff(castlePos + SIMD3(0, 0.1 * s, 0), count: 10)
-        UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
+        Haptics.impact(.heavy)
         notice(hearts > 0 ? "A crab got your castle! \(hearts) ❤️ left" : "")
         if hearts <= 0 { gameOver() }
     }
@@ -651,7 +697,7 @@ final class ARCrabGame: NSObject, ObservableObject, ARSCNViewDelegate {
                 if node.name == "armour" { node.runAction(.sequence([.group([.moveBy(x: 0, y: 0.1, z: 0, duration: 0.3), .fadeOut(duration: 0.3)]), .removeFromParentNode()])) }
             }
             floatText("Crack!", at: SIMD3(c.pos.x, c.y + 0.12 * s, c.pos.y), colour: .white)
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            Haptics.impact(.light)
             return
         }
         c.dead = true
@@ -662,7 +708,7 @@ final class ARCrabGame: NSObject, ObservableObject, ARSCNViewDelegate {
         score += points
         floatText(mult > 1 ? "+\(points) ×\(mult)" : "+\(points)", at: SIMD3(c.pos.x, c.y + 0.12 * s, c.pos.y), colour: .systemYellow)
         if c.kind == .king { notice("King crab down! 👑") }
-        UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
+        Haptics.impact(.rigid)
         // Flipped and flung back towards the sea.
         let fx = CGFloat(away.x * 0.35 * s), fz = CGFloat(away.y * 0.35 * s), up = CGFloat(0.18 * s)
         let fly = SCNAction.moveBy(x: fx, y: up, z: fz, duration: 0.35)
@@ -734,9 +780,11 @@ final class ARCrabGame: NSObject, ObservableObject, ARSCNViewDelegate {
             guard sp.z > 0 && sp.z < 1 else { continue }
             let edge = view.projectPoint(SCNVector3(centre + right * (c.kind.radius * s)))
             let size = hypot(CGFloat(edge.x - sp.x), CGFloat(edge.y - sp.y))
-            if Self.distance(CGPoint(x: CGFloat(sp.x), y: CGFloat(sp.y)), toSegment: a, b) <= CGFloat(CrabRules.towelReach) + size {
+            // Only crabs within the towel's reach of the phone.
+            guard simd_distance(centre, pov.simdWorldPosition) <= towel.reach else { continue }
+            if Self.distance(CGPoint(x: CGFloat(sp.x), y: CGFloat(sp.y)), toSegment: a, b) <= CGFloat(towel.width) + size {
                 swatted.insert(ObjectIdentifier(c))
-                hurt(c, damage: CrabRules.towelDamage, from: centre - push * 0.2)
+                hurt(c, damage: towel.damage, from: centre - push * 0.2)
             }
         }
     }
@@ -820,7 +868,7 @@ final class ARCrabGame: NSObject, ObservableObject, ARSCNViewDelegate {
         node.simdPosition = from
         root?.addChildNode(node)
         shots.append(Shot(node: node, ammo: ammo, pos: from, vel: vel))
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        Haptics.impact(.light)
     }
 
     private func moveShots(_ dt: TimeInterval) {
@@ -968,7 +1016,7 @@ final class ARCrabGame: NSObject, ObservableObject, ARSCNViewDelegate {
     }
 
     func secondaryPressed() {
-        if phase == .over { startRound(1, fresh: true) }
+        if phase == .over { startRound(1, fresh: true); saveProgress() }
         pushHud()
     }
 
@@ -984,6 +1032,7 @@ final class ARCrabGame: NSObject, ObservableObject, ARSCNViewDelegate {
 
     /// Pick the castle up and build it somewhere else.
     func movePressed() {
+        startAt = ARSavedGame(round: round, score: scoreAtRoundStart)
         clearCrabs()
         castle?.removeFromParentNode(); castle = nil
         scanNode?.removeFromParentNode(); scanNode = nil
@@ -993,12 +1042,44 @@ final class ARCrabGame: NSObject, ObservableObject, ARSCNViewDelegate {
         pushHud()
     }
 
+    // MARK: Pause and home
+
+    func pausePressed() { paused = true; aimRing?.isHidden = true; touching = false; pushHud() }
+    func resumePressed() { paused = false; pushHud() }
+
+    /// Start the game again from round 1 (from the pause menu).
+    func restartPressed() {
+        paused = false
+        if castle != nil { startRound(1, fresh: true) } else { startAt = ARSavedGame(round: 1, score: 0) }
+        saveProgress()
+        pushHud()
+    }
+
+    /// Keeps where the game is up to, for Continue on the landing page: the start of this round (or the next one once
+    /// this is cleared), with the score as it was then.
+    func saveProgress() {
+        let at: ARSavedGame
+        switch phase {
+        case .placing: at = startAt
+        case .cleared: at = ARSavedGame(round: round + 1, score: score)
+        default: at = ARSavedGame(round: round, score: scoreAtRoundStart)
+        }
+        ARSavedGame.save(at.round > 1 || at.score > 0 ? at : nil, mode)
+    }
+
+    /// Leaving for the landing page: save, and stop the camera.
+    func leave() {
+        saveProgress()
+        saveBest()
+        pause()
+    }
+
     // MARK: Display
 
     private func pushHud() {
         let r = CrabRules.round(round)
         let alive = crabs.filter { !$0.dead }.count
-        let perSurge = max(1, Int(Float(r.perSurge) * CrabRules.countScale(round)))
+        let perSurge = max(1, Int(Float(r.perSurge) * CrabRules.countScale(round) * mode.pack))
         let toCome = r.popups > 0 ? popupsLeft : pending.count + max(0, r.surges - surgesDone) * perSurge
         let ready = ammo.recharge > 0 ? min(max(1 - (rechargeUntil - now) / ammo.recharge, 0), 1) : 1
         let hint: String
@@ -1014,7 +1095,7 @@ final class ARCrabGame: NSObject, ObservableObject, ARSCNViewDelegate {
         h.ammo = ammo; h.ammoReady = ready; h.canSwitchAmmo = CrabRules.unlocked(round).count > 1
         h.message = phase == .placing || now < messageUntil ? message : ""
         h.hint = hint; h.title = title; h.detail = detail; h.primary = primary; h.secondary = secondary
-        h.canPlace = reticleAt != nil; h.lidar = Self.lidar
+        h.canPlace = reticleAt != nil; h.lidar = Self.lidar; h.paused = paused
         h.arrows = phase == .playing ? offscreenArrows() : []
         if h != hud { hud = h }
     }
@@ -1045,7 +1126,7 @@ final class ARCrabGame: NSObject, ObservableObject, ARSCNViewDelegate {
         if local.z > 0 && abs(local.x) < local.z { side = "behind you" }
         else { side = local.x < 0 ? "your left" : "your right" }
         notice("🦀 Crabs coming from \(side)!")
-        UINotificationFeedbackGenerator().notificationOccurred(.warning)
+        Haptics.notify(.warning)
     }
 
     /// A marker at the edge of the screen for every crab that's off it, pointing the way to turn.

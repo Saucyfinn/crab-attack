@@ -66,7 +66,10 @@ class FoundPlane(val upright: Boolean, val y: Float, val outline: List<Vec2>, va
  * Crab Attack AR, Android. Everything runs on the GL thread: the renderer calls `frame()` once per frame, touches
  * arrive through `send`, and the display is told what to show through `onHud`. The iPhone version is ARCrabGame.swift.
  */
-class CrabGame(private val store: Store) {
+/**
+ * `mode` and `towel` are the difficulty and towel picked on the beach game's start screen.
+ */
+class CrabGame(private val store: Store, val mode: ArMode = ArMode.BEACH_SPORTS, val towel: ArTowel = ArTowel.BEACH) {
     enum class Phase { PLACING, READY, PLAYING, CLEARED, OVER }
 
     interface Store {
@@ -101,7 +104,8 @@ class CrabGame(private val store: Store) {
     private var score = 0
     private var scoreAtRoundStart = 0
     private var hearts = CrabRules.hearts
-    private var best = store.getInt("crabAR-best")
+    private var best = store.getInt(mode.key("crabAR-best"))
+    private var paused = false
     private var message = ""
     private var messageUntil = 0.0
     private var title = ""
@@ -187,10 +191,12 @@ class CrabGame(private val store: Store) {
         val t = System.nanoTime() / 1e9
         val dt = if (lastTime == 0.0) 0.0 else min(t - lastTime, 0.05)
         lastTime = t
-        now += dt
         while (true) { val b = queue.poll() ?: break; b() }
-        tick(dt)
-        scene.update(dt)
+        if (!paused) {
+            now += dt
+            tick(dt)
+            scene.update(dt)
+        }
         hudTimer -= dt
         if (hudTimer <= 0) { hudTimer = 0.1; pushHud() }
     }
@@ -318,7 +324,7 @@ class CrabGame(private val store: Store) {
         surgesDone = 0
         surgeIn = 1.5
         pending.clear()
-        popupsLeft = (r.popups * CrabRules.countScale(round)).toInt()
+        popupsLeft = (r.popups * CrabRules.countScale(round) * mode.pack).toInt()
         popupIn = 1.0
         roundTime = 0.0
         notice("Round $round · ${r.name}")
@@ -332,17 +338,17 @@ class CrabGame(private val store: Store) {
             if (popupsLeft > 0 && popupIn <= 0) {
                 popupsLeft--
                 spawnPopup()
-                val total = max(1, (r.popups * CrabRules.countScale(round)).toInt())
+                val total = max(1, (r.popups * CrabRules.countScale(round) * mode.pack).toInt())
                 val progress = 1.0 - popupsLeft.toDouble() / total
-                popupIn = (1.2 - 0.6 * progress) / CrabRules.speedScale(round)
+                popupIn = (1.2 - 0.6 * progress) * mode.gap / CrabRules.speedScale(round)
             }
             if (popupsLeft == 0 && crabs.none { !it.dead }) roundCleared()
             return
         }
         surgeIn -= dt
         if (surgeIn <= 0 && surgesDone < r.surges) {
-            surgeIn = r.gap
-            val count = max(1, (r.perSurge * CrabRules.countScale(round)).toInt())
+            surgeIn = r.gap * mode.gap
+            val count = max(1, (r.perSurge * CrabRules.countScale(round) * mode.pack).toInt())
             val half = r.arc * PI.toFloat() / 180f
             val centre = (Random.nextFloat() * 2 - 1) * half
             val last = surgesDone >= r.surges - 2
@@ -457,8 +463,8 @@ class CrabGame(private val store: Store) {
     }
 
     private fun saveBest() {
-        if (score > best) { best = score; store.putInt("crabAR-best", best) }
-        if (round > store.getInt("crabAR-bestRound")) store.putInt("crabAR-bestRound", round)
+        if (score > best) { best = score; store.putInt(mode.key("crabAR-best"), best) }
+        if (round > store.getInt(mode.key("crabAR-bestRound"))) store.putInt(mode.key("crabAR-bestRound"), round)
     }
 
     private fun clearCrabs() {
@@ -505,7 +511,7 @@ class CrabGame(private val store: Store) {
                 val target = c.path?.getOrNull(c.step) ?: goal
                 val to = target - c.pos
                 val dist = to.length
-                val speed = c.kind.speed * s * wet * CrabRules.speedScale(round) * (if (c.climbing) 0.6f else 1f)
+                val speed = c.kind.speed * s * wet * CrabRules.speedScale(round) * mode.speed * (if (c.climbing) 0.6f else 1f)
                 val stepLen = speed * dt.toFloat()
                 if (dist <= stepLen) {
                     c.pos = target
@@ -664,17 +670,19 @@ class CrabGame(private val store: Store) {
         // The swipe's direction on screen, laid on the ground: right is right, up the screen is away from you.
         var push = (right * (bx - ax) + ahead * (ay - by)).flat
         push = if (push.length > 0.0001f) push.normalized() else Vec3(0f, 0f, -1f)
-        val reach = CrabRules.towelReach * density
+        val reach = towel.width * density
         for (c in crabs) {
             if (c.dead || c in swatted) continue
             val centre = Vec3(c.pos.x, c.y + c.kind.radius * 0.6f * s, c.pos.y)
+            // Only crabs within the towel's reach of the phone.
+            if ((centre - pov.worldPosition).length > towel.reach) continue
             val sp = scene.projectPoint(centre)
             if (sp.z <= 0f || sp.z >= 1f) continue
             val edge = scene.projectPoint(centre + right * (c.kind.radius * s))
             val size = sqrt((edge.x - sp.x) * (edge.x - sp.x) + (edge.y - sp.y) * (edge.y - sp.y))
             if (segmentDistance(sp.x, sp.y, ax, ay, bx, by) <= reach + size) {
                 swatted.add(c)
-                hurt(c, CrabRules.towelDamage, centre - push * 0.2f)
+                hurt(c, towel.damage, centre - push * 0.2f)
             }
         }
     }
@@ -877,6 +885,16 @@ class CrabGame(private val store: Store) {
 
     // MARK: Buttons
 
+    // MARK: Pause
+
+    fun pausePressed() { paused = true; touching = false; aimRing?.isHidden = true }
+    fun resumePressed() { paused = false }
+    fun restartPressed() {
+        paused = false
+        if (castle != null) startRound(1, fresh = true)
+    }
+    val isPaused get() = paused
+
     fun primaryPressed() {
         when (phase) {
             Phase.READY -> begin()
@@ -909,7 +927,7 @@ class CrabGame(private val store: Store) {
         val r = CrabRules.round(round)
         val alive = crabs.count { !it.dead }
         val toCome = if (r.popups > 0) popupsLeft else pending.size +
-            max(0, r.surges - surgesDone) * max(1, (r.perSurge * CrabRules.countScale(round)).toInt())
+            max(0, r.surges - surgesDone) * max(1, (r.perSurge * CrabRules.countScale(round) * mode.pack).toInt())
         val ready = if (ammo.recharge > 0) (1 - ((rechargeUntil - now) / ammo.recharge)).toFloat().coerceIn(0f, 1f) else 1f
         val hint = when (phase) {
             Phase.PLACING -> if (reticleAt == null) "Point your phone at the floor or a table and move it slowly." else ""

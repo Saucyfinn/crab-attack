@@ -50,6 +50,8 @@ class CrabArActivity : Activity() {
     private lateinit var messageText: TextView
     private lateinit var hintText: TextView
     private lateinit var placeButton: Button
+    private lateinit var pauseCard: LinearLayout
+    private var pausedShown = false
     private lateinit var ammoButton: Button
     private lateinit var moveButton: Button
     private lateinit var card: LinearLayout
@@ -61,10 +63,13 @@ class CrabArActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // The difficulty and towel picked on the beach game's start screen.
+        val mode = ArMode.entries.getOrElse(intent.getIntExtra(EXTRA_MODE, 1)) { ArMode.BEACH_SPORTS }
+        val towel = ArTowel.entries.getOrElse(intent.getIntExtra(EXTRA_TOWEL, 0)) { ArTowel.BEACH }
         game = CrabGame(object : CrabGame.Store {
             override fun getInt(key: String) = prefs.getInt(key, 0)
             override fun putInt(key: String, value: Int) { prefs.edit().putInt(key, value).apply() }
-        })
+        }, mode, towel)
         game.density = resources.displayMetrics.density
         host = CrabArHost(this, game)
         game.surface = host
@@ -204,7 +209,7 @@ class CrabArActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(12), dp(12), dp(16), dp(8))
         }
-        top.addView(pill("✕") { finish() })
+        top.addView(pill("Ⅱ") { game.send { pausePressed() }; showPause(true) })
         roundText = label(15f).apply { setPadding(dp(12), 0, dp(8), 0) }
         top.addView(roundText, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         heartsText = label(18f).apply { setPadding(0, 0, dp(12), 0) }
@@ -239,6 +244,20 @@ class CrabArActivity : Activity() {
         card.addView(cardSecondary, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
         bottom.addView(card, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(12) })
 
+        pauseCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(20), dp(18), dp(20), dp(18))
+            background = GradientDrawable().apply { cornerRadius = dp(24).toFloat(); setColor(Color.argb(235, 22, 60, 70)) }
+            isClickable = true
+            visibility = View.GONE
+            val lp = { LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) } }
+            addView(label(22f).apply { text = "Paused"; setTextColor(CORAL) })
+            addView(pill("Resume", primary = true) { game.send { resumePressed() }; showPause(false) }, lp())
+            addView(pill("🏠 Home page") { finish() }, lp())
+            addView(pill("Start over") { game.send { restartPressed() }; showPause(false) }, lp())
+        }
+        bottom.addView(pauseCard, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(12) })
         placeButton = pill("🏰 Build here", primary = true) { game.send { placePressed() } }
         bottom.addView(placeButton)
 
@@ -264,7 +283,7 @@ class CrabArActivity : Activity() {
         hintText.text = h.hint
         hintText.visibility = if (h.hint.isEmpty()) View.GONE else View.VISIBLE
         placeButton.visibility = if (placing && h.canPlace) View.VISIBLE else View.GONE
-        card.visibility = if (h.title.isEmpty()) View.GONE else View.VISIBLE
+        card.visibility = if (h.title.isEmpty() || pausedShown) View.GONE else View.VISIBLE
         cardTitle.text = h.title
         cardDetail.text = h.detail
         cardPrimary.text = h.primary
@@ -345,6 +364,12 @@ class CrabArActivity : Activity() {
         }
     }
 
+    private fun showPause(on: Boolean) {
+        pausedShown = on
+        pauseCard.visibility = if (on) View.VISIBLE else View.GONE
+        if (on) card.visibility = View.GONE
+    }
+
     private fun hideSystemBars() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             window.insetsController?.apply {
@@ -359,6 +384,8 @@ class CrabArActivity : Activity() {
     }
 
     companion object {
+        const val EXTRA_MODE = "mode"
+        const val EXTRA_TOWEL = "towel"
         private val SEA = Color.rgb(16, 44, 56)
         private val CREAM = Color.rgb(255, 245, 217)
         private val CORAL = Color.rgb(255, 189, 132)

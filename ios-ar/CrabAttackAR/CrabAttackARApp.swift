@@ -8,7 +8,7 @@ struct CrabAttackARApp: App {
     var body: some Scene {
         WindowGroup {
             if ARCrabGame.supported {
-                ARCrabView()
+                ARRootView()
             } else {
                 // The App Store only offers the app to iPhones with ARKit (UIRequiredDeviceCapabilities), so this is
                 // mostly the Simulator.
@@ -23,6 +23,21 @@ struct CrabAttackARApp: App {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Color(red: 16 / 255, green: 44 / 255, blue: 56 / 255))
             }
+        }
+    }
+}
+
+/// The landing page, and the game once you play.
+struct ARRootView: View {
+    private struct Session: Identifiable { let id = UUID(); let mode: ARMode; let towel: ARTowel; let saved: ARSavedGame? }
+    @State private var playing: Session?
+
+    var body: some View {
+        if let p = playing {
+            ARCrabView(mode: p.mode, towel: p.towel, from: p.saved) { playing = nil }
+                .id(p.id)
+        } else {
+            ARHomeView { mode, towel, saved in playing = Session(mode: mode, towel: towel, saved: saved) }
         }
     }
 }

@@ -54,7 +54,16 @@ class MainActivity : Activity() {
         } catch (_: Exception) { false }
 
         @JavascriptInterface
-        fun start() { runOnUiThread { startActivity(Intent(this@MainActivity, CrabArActivity::class.java)) } }
+        fun start() = startWith(1, 0)
+
+        /** Opens the AR game with the difficulty and towel picked on the start screen (indexes into its modes and towels). */
+        @JavascriptInterface
+        fun startWith(mode: Int, towel: Int) {
+            runOnUiThread {
+                startActivity(Intent(this@MainActivity, CrabArActivity::class.java)
+                    .putExtra(CrabArActivity.EXTRA_MODE, mode).putExtra(CrabArActivity.EXTRA_TOWEL, towel))
+            }
+        }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {

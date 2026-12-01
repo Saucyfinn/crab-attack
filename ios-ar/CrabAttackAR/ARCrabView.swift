@@ -2,14 +2,21 @@ import ARKit
 import SceneKit
 import SwiftUI
 
-private let sea = Color(red: 16 / 255, green: 44 / 255, blue: 56 / 255)
-private let cream = Color(red: 1, green: 245 / 255, blue: 217 / 255)
-private let coral = Color(red: 1, green: 189 / 255, blue: 132 / 255)
+let sea = Color(red: 16 / 255, green: 44 / 255, blue: 56 / 255)
+let cream = Color(red: 1, green: 245 / 255, blue: 217 / 255)
+let coral = Color(red: 1, green: 189 / 255, blue: 132 / 255)
 
-/// Crab Attack AR: the camera view with the game in it, and the on-screen display. The whole app is this screen.
+/// Crab Attack AR: the camera view with the game in it, and the on-screen display. Opened from the landing page
+/// (ARHomeView); the Ⅱ button pauses, with a way back there.
 struct ARCrabView: View {
-    @StateObject private var game = ARCrabGame()
+    @StateObject private var game: ARCrabGame
     @Environment(\.scenePhase) private var scenePhase
+    let onHome: () -> Void
+
+    init(mode: ARMode, towel: ARTowel, from saved: ARSavedGame?, onHome: @escaping () -> Void) {
+        _game = StateObject(wrappedValue: ARCrabGame(mode: mode, towel: towel, from: saved))
+        self.onHome = onHome
+    }
 
     var body: some View {
         let h = game.hud
@@ -60,7 +67,7 @@ struct ARCrabView: View {
                         .background(sea.opacity(0.75), in: Capsule())
                         .allowsHitTesting(false)
                 }
-                if !h.title.isEmpty { card(h) }
+                if h.paused { pauseCard() } else if !h.title.isEmpty { card(h) }
                 if h.phase == .placing && h.canPlace {
                     pill("🏰 Build here", primary: true) { game.placePressed() }
                 }
@@ -74,12 +81,18 @@ struct ARCrabView: View {
         // Flicks often start at the bottom edge: keep them for the game, not the Home gesture.
         .defersSystemGestures(on: .all)
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { game.resume() } else { game.pause() }
+            if phase == .active { game.resume() } else { game.saveProgress(); game.pause() }
         }
     }
 
     private func topBar(_ h: ARCrabHud) -> some View {
         HStack(spacing: 10) {
+            Button { game.pausePressed() } label: {
+                Text("Ⅱ").font(.headline).frame(width: 44, height: 44)
+                    .background(sea.opacity(0.8), in: RoundedRectangle(cornerRadius: 12))
+            }
+            .foregroundStyle(cream)
+            .accessibilityLabel("Pause")
             if h.phase == .placing {
                 Text("Crab Attack AR").font(.headline)
                 Spacer()
@@ -110,11 +123,23 @@ struct ARCrabView: View {
     }
 
     /// Buttons sit to the sides, so the middle of the screen, where flicks and swipes start, is free.
+    private func pauseCard() -> some View {
+        VStack(spacing: 10) {
+            Text("Paused").font(.title2.bold()).foregroundStyle(coral)
+            pill("Resume", primary: true) { game.resumePressed() }
+            pill("🏠 Home page") { game.leave(); onHome() }
+            pill("Start over") { game.restartPressed() }
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity)
+        .background(Color(red: 22 / 255, green: 60 / 255, blue: 70 / 255).opacity(0.92), in: RoundedRectangle(cornerRadius: 24))
+    }
+
     @ViewBuilder private func bottomRow(_ h: ARCrabHud) -> some View {
         HStack(spacing: 16) {
             if h.phase == .ready { pill("🏰 Move") { game.movePressed() } }
             Spacer()
-            if h.phase == .playing {
+            if h.phase == .playing && !h.paused {
                 Button { game.nextAmmo() } label: {
                     Text(h.ammo.emoji).font(.system(size: 38))
                         .frame(width: 76, height: 76)

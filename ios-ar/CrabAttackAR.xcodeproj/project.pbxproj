@@ -14,6 +14,7 @@
 		6A11489959E75B2FFAA176BB /* ARCrabGame.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8FD1DA2582F1C74C9A1343B9 /* ARCrabGame.swift */; };
 		1EB64931E2DC5B324A5B2B95 /* ARCrabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C815EF08694B1E7111B9FED3 /* ARCrabView.swift */; };
 		09F3280690B27BCC70E4FFFC /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C0A3693C933E17DFF65C0E56 /* Assets.xcassets */; };
+		71DF5F201C241BE55AC3E0C8 /* ARHomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68E40FEC06A6E2EF1ABF7AA7 /* ARHomeView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -25,6 +26,7 @@
 		8FD1DA2582F1C74C9A1343B9 /* ARCrabGame.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ARCrabGame.swift; sourceTree = "<group>"; };
 		C815EF08694B1E7111B9FED3 /* ARCrabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ARCrabView.swift; sourceTree = "<group>"; };
 		C0A3693C933E17DFF65C0E56 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		68E40FEC06A6E2EF1ABF7AA7 /* ARHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ARHomeView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -41,6 +43,7 @@
 			children = (
 				C0A3693C933E17DFF65C0E56 /* Assets.xcassets */,
 				1218530C74A9534825DEB9E0 /* CrabAttackARApp.swift */,
+				68E40FEC06A6E2EF1ABF7AA7 /* ARHomeView.swift */,
 				2898ED046176B1144D4D9265 /* ARCrabRules.swift */,
 				6E1D326ED9C4EB957EDA3DA6 /* ARCrabGrid.swift */,
 				52FDDEE79880EF96239E8642 /* ARCrabModels.swift */,
@@ -130,6 +133,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				5C73BAE477FA198A101B4788 /* CrabAttackARApp.swift in Sources */,
+				71DF5F201C241BE55AC3E0C8 /* ARHomeView.swift in Sources */,
 				830EC9C7F7D7BDF40B0946B0 /* ARCrabRules.swift in Sources */,
 				6E8C7393796905C48B0C6F2B /* ARCrabGrid.swift in Sources */,
 				F66BDEF2D9B364EC705138D7 /* ARCrabModels.swift in Sources */,
