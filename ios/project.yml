@@ -47,6 +47,8 @@ targets:
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
         INFOPLIST_KEY_UIStatusBarHidden: YES
+        # Crab Attack AR shows your room through the camera.
+        INFOPLIST_KEY_NSCameraUsageDescription: Crab Attack AR uses the camera to put crabs and your sandcastle in your room.
         # Uses no encryption beyond what iOS provides, which answers App Store Connect's export-compliance question.
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.arcade-games

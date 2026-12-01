@@ -10,6 +10,11 @@
 		52D6B2FB98EC6672191E93E8 /* CrabAttackApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9DAC371FA23F752A9DE67581 /* CrabAttackApp.swift */; };
 		764E03DEB0747849C0DAE8BF /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C846F5534C87CD4A2C0CD936 /* Assets.xcassets */; };
 		A9BAF39FBC3D967215213D0D /* index.html in Resources */ = {isa = PBXBuildFile; fileRef = C8EC402C8ADEF43C3A5312B3 /* index.html */; };
+		01DA259A78644C3E7250CAF2 /* ARCrabRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72184525722BEF2F9D0EA4D0 /* ARCrabRules.swift */; };
+		775B5783E18CF16D940C20B9 /* ARCrabGrid.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BEA2523CA4BEFAAF84AD9DD /* ARCrabGrid.swift */; };
+		D962C2D17BFE478766505229 /* ARCrabModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 646B3B05E73ED8D1715A7C4E /* ARCrabModels.swift */; };
+		CD887089FE1FE422CE85DF06 /* ARCrabGame.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09346774E9C103A097E9E3C5 /* ARCrabGame.swift */; };
+		CEE31859AA10BDA5FA91F7AC /* ARCrabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D23F3377CF5046EC5F45E67E /* ARCrabView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -19,6 +24,11 @@
 		9DAC371FA23F752A9DE67581 /* CrabAttackApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CrabAttackApp.swift; sourceTree = "<group>"; };
 		C846F5534C87CD4A2C0CD936 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		C8EC402C8ADEF43C3A5312B3 /* index.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = index.html; sourceTree = "<group>"; };
+		72184525722BEF2F9D0EA4D0 /* ARCrabRules.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ARCrabRules.swift; sourceTree = "<group>"; };
+		3BEA2523CA4BEFAAF84AD9DD /* ARCrabGrid.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ARCrabGrid.swift; sourceTree = "<group>"; };
+		646B3B05E73ED8D1715A7C4E /* ARCrabModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ARCrabModels.swift; sourceTree = "<group>"; };
+		09346774E9C103A097E9E3C5 /* ARCrabGame.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ARCrabGame.swift; sourceTree = "<group>"; };
+		D23F3377CF5046EC5F45E67E /* ARCrabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ARCrabView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -37,6 +47,11 @@
 				C846F5534C87CD4A2C0CD936 /* Assets.xcassets */,
 				6C411195F60EECC8B879F02F /* CrabAttack.entitlements */,
 				9DAC371FA23F752A9DE67581 /* CrabAttackApp.swift */,
+				72184525722BEF2F9D0EA4D0 /* ARCrabRules.swift */,
+				3BEA2523CA4BEFAAF84AD9DD /* ARCrabGrid.swift */,
+				646B3B05E73ED8D1715A7C4E /* ARCrabModels.swift */,
+				09346774E9C103A097E9E3C5 /* ARCrabGame.swift */,
+				D23F3377CF5046EC5F45E67E /* ARCrabView.swift */,
 				44A7E5CC5176E8C8BF171FC4 /* Info.plist */,
 			);
 			path = CrabAttack;
@@ -132,6 +147,11 @@
 			buildActionMask = 2147483647;
 			files = (
 				52D6B2FB98EC6672191E93E8 /* CrabAttackApp.swift in Sources */,
+				01DA259A78644C3E7250CAF2 /* ARCrabRules.swift in Sources */,
+				775B5783E18CF16D940C20B9 /* ARCrabGrid.swift in Sources */,
+				D962C2D17BFE478766505229 /* ARCrabModels.swift in Sources */,
+				CD887089FE1FE422CE85DF06 /* ARCrabGame.swift in Sources */,
+				CEE31859AA10BDA5FA91F7AC /* ARCrabView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -218,6 +238,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.arcade-games";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Crab Attack AR uses the camera to put crabs and your sandcastle in your room.";
 				INFOPLIST_KEY_UIStatusBarHidden = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -306,6 +327,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.arcade-games";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Crab Attack AR uses the camera to put crabs and your sandcastle in your room.";
 				INFOPLIST_KEY_UIStatusBarHidden = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
 				LD_RUNPATH_SEARCH_PATHS = (
