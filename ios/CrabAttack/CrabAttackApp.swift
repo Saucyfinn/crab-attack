@@ -1,4 +1,3 @@
-import ARKit
 import GameKit
 import StoreKit
 import SwiftUI
@@ -8,8 +7,6 @@ private let sea = UIColor(red: 16 / 255, green: 44 / 255, blue: 56 / 255, alpha:
 
 @main
 struct CrabAttackApp: App {
-    @StateObject private var ar = ARLauncher.shared
-
     var body: some Scene {
         WindowGroup {
             GameView()
@@ -17,8 +14,6 @@ struct CrabAttackApp: App {
                 .background(Color(sea))
                 .statusBarHidden()
                 .persistentSystemOverlays(.hidden)
-                // Crab Attack AR, opened from the start screen's "Play in AR" button.
-                .fullScreenCover(isPresented: $ar.showing) { ARCrabView() }
         }
     }
 }
@@ -45,10 +40,6 @@ struct GameView: UIViewRepresentable {
         config.userContentController.add(context.coordinator, name: "gameCenter")
         // Funnel events from the page (first open, round cleared) update the SKAdNetwork conversion value.
         config.userContentController.add(context.coordinator, name: "attribution")
-        // Crab Attack AR: the start screen shows "Play in AR" on iPhones that can run it, and posts to `ar` to open it.
-        let arScript = "window.crabAR={available:\(ARCrabGame.supported),lidar:\(ARCrabGame.lidar)}"
-        config.userContentController.addUserScript(WKUserScript(source: arScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
-        config.userContentController.add(context.coordinator, name: "ar")
 
         let webView = WKWebView(frame: .zero, configuration: config)
         webView.navigationDelegate = context.coordinator
@@ -82,7 +73,6 @@ struct GameView: UIViewRepresentable {
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
             if message.name == "gameCenter" { return gameCenter.handle(message.body) }
             if message.name == "attribution" { return Attribution.handle(message.body) }
-            if message.name == "ar" { ARLauncher.shared.showing = true; return }
             print("CrabAttack: \(message.body)")
         }
 

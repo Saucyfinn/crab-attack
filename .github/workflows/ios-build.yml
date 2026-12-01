@@ -10,6 +10,10 @@ jobs:
   build:
     runs-on: macos-26
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [CrabAttack, CrabAttackAR]
     steps:
       - uses: actions/checkout@v5
 
@@ -17,5 +21,5 @@ jobs:
         run: |
           xcodebuild -version
           xcodebuild build \
-            -project ios/CrabAttack.xcodeproj -scheme CrabAttack -configuration Release \
+            -project ios/CrabAttack.xcodeproj -scheme "${{ matrix.app }}" -configuration Release \
             -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO

@@ -10,6 +10,10 @@
 #   ASC_KEY_ID       the key's ID
 #   ASC_ISSUER_ID    the issuer ID shown above the list of keys
 #   ASC_PRIVATE_KEY  the full contents of the downloaded AuthKey_XXXXXXXXXX.p8 file
+#
+# Crab Attack AR (bundle ID com.saucyfinn.CrabAttackAR) is a separate app built from the same project. It is built and
+# uploaded alongside Crab Attack once the CRAB_AR_APP repository variable is set to "on"; create its app record in
+# App Store Connect (Apps → + → New App) first.
 name: App Store Connect
 
 on:
@@ -27,6 +31,12 @@ jobs:
   upload:
     runs-on: macos-26
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJSON(vars.CRAB_AR_APP == 'on' && '["CrabAttack","CrabAttackAR"]' || '["CrabAttack"]') }}
+    env:
+      ASC_BUNDLE_ID: com.saucyfinn.${{ matrix.app }}
     steps:
       - uses: actions/checkout@v5
 
@@ -50,25 +60,28 @@ jobs:
       - name: Archive
         run: |
           xcodebuild archive \
-            -project ios/CrabAttack.xcodeproj -scheme CrabAttack -configuration Release \
-            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/CrabAttack.xcarchive" \
+            -project ios/CrabAttack.xcodeproj -scheme "${{ matrix.app }}" -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/${{ matrix.app }}.xcarchive" \
             CODE_SIGNING_ALLOWED=NO \
             CURRENT_PROJECT_VERSION=${{ github.run_number }}
           # An unsigned app carries no entitlements, so sign it ad hoc (no certificate) with the app's entitlements;
           # the export reads them from here and signs the app for the App Store with them (Game Center).
-          codesign --force --sign - --generate-entitlement-der \
-            --entitlements ios/CrabAttack/CrabAttack.entitlements \
-            "$RUNNER_TEMP/CrabAttack.xcarchive/Products/Applications/CrabAttack.app"
+          # Crab Attack AR has no entitlements.
+          if [ "${{ matrix.app }}" = CrabAttack ]; then
+            codesign --force --sign - --generate-entitlement-der \
+              --entitlements ios/CrabAttack/CrabAttack.entitlements \
+              "$RUNNER_TEMP/CrabAttack.xcarchive/Products/Applications/CrabAttack.app"
+          fi
 
       - name: Upload to App Store Connect
         run: |
           xcodebuild -exportArchive \
-            -archivePath "$RUNNER_TEMP/CrabAttack.xcarchive" \
+            -archivePath "$RUNNER_TEMP/${{ matrix.app }}.xcarchive" \
             -exportOptionsPlist ios/ExportOptions.plist -exportPath "$RUNNER_TEMP/export" \
             -allowProvisioningUpdates \
             -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey.p8" \
             -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
-          echo "Uploaded build ${{ github.run_number }} to App Store Connect." >> "$GITHUB_STEP_SUMMARY"
+          echo "Uploaded ${{ matrix.app }} build ${{ github.run_number }} to App Store Connect." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Remove the API key
         if: always()
@@ -79,7 +92,12 @@ jobs:
     needs: upload
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJSON(vars.CRAB_AR_APP == 'on' && '["CrabAttack","CrabAttackAR"]' || '["CrabAttack"]') }}
     env:
+      ASC_BUNDLE_ID: com.saucyfinn.${{ matrix.app }}
       # Internal group the build is added to; created on first use. Set the TESTFLIGHT_GROUP repository variable to change it.
       TESTFLIGHT_GROUP: ${{ vars.TESTFLIGHT_GROUP || 'Internal Testers' }}
       # External group with a public link; created on first use. Set TESTFLIGHT_EXTERNAL_GROUP to rename it, or to "off".

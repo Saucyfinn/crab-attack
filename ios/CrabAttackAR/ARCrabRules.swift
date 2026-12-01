@@ -1,7 +1,7 @@
 import Foundation
 
 /*
- Crab Attack AR: the rules, shared word for word with the Android version (android/.../ar/CrabRules.kt).
+ Crab Attack AR (a separate iPhone app from Crab Attack): the rules, shared word for word with the Android version (android/.../ar/CrabRules.kt).
 
  Your sandcastle stands on a real floor or table. Crabs come up from the "sea" (the far side of the castle from where
  you stood when you built it) and scuttle round your real furniture to reach it: on iPhones with LiDAR the scene mesh

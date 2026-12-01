@@ -2,20 +2,13 @@ import ARKit
 import SceneKit
 import SwiftUI
 
-/// Opens Crab Attack AR over the beach game when the page's "Play in AR" button posts to `webkit.messageHandlers.ar`.
-final class ARLauncher: ObservableObject {
-    static let shared = ARLauncher()
-    @Published var showing = false
-}
-
 private let sea = Color(red: 16 / 255, green: 44 / 255, blue: 56 / 255)
 private let cream = Color(red: 1, green: 245 / 255, blue: 217 / 255)
 private let coral = Color(red: 1, green: 189 / 255, blue: 132 / 255)
 
-/// Crab Attack AR: the camera view with the game in it, and the on-screen display.
+/// Crab Attack AR: the camera view with the game in it, and the on-screen display. The whole app is this screen.
 struct ARCrabView: View {
     @StateObject private var game = ARCrabGame()
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -57,17 +50,10 @@ struct ARCrabView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { game.resume() } else { game.pause() }
         }
-        .onDisappear { game.pause() }
     }
 
     private func topBar(_ h: ARCrabHud) -> some View {
         HStack(spacing: 10) {
-            Button { game.pause(); dismiss() } label: {
-                Image(systemName: "xmark").font(.headline).frame(width: 44, height: 44)
-                    .background(sea.opacity(0.8), in: Circle())
-            }
-            .foregroundStyle(cream)
-            .accessibilityLabel("Back to the beach")
             if h.phase == .placing {
                 Text("Crab Attack AR").font(.headline)
                 Spacer()
