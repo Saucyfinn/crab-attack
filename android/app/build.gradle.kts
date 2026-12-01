@@ -19,10 +19,19 @@ android {
             isMinifyEnabled = false
         }
     }
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+}
+
+dependencies {
+    // Crab Attack AR (ar/): the camera, motion tracking, surfaces and depth. Optional, so phones without AR still get the beach game.
+    implementation("com.google.ar:core:1.57.0")
+    testImplementation("junit:junit:4.13.2")
 }
 
 // Bundle the web game straight from the repo root so the app never runs a stale copy.

@@ -8,7 +8,11 @@ import android.os.Bundle
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
+import android.content.Intent
+import android.webkit.JavascriptInterface
 import android.webkit.WebView
+import com.google.ar.core.ArCoreApk
+import com.saucyfinn.crabattack.ar.CrabArActivity
 
 /** Shows the bundled web game full-screen. The page handles its own touch input, sound and saved progress. */
 class MainActivity : Activity() {
@@ -35,9 +39,22 @@ class MainActivity : Activity() {
                 insets
             }
         }
+        // Crab Attack AR: the start screen shows "Play in AR" when this phone can run ARCore, and opens it here.
+        webView.addJavascriptInterface(ArBridge(), "crabARNative")
         setContentView(webView)
         hideSystemBars()
         webView.loadUrl("file:///android_asset/index.html")
+    }
+
+    private inner class ArBridge {
+        @JavascriptInterface
+        fun available(): Boolean = try {
+            val a = ArCoreApk.getInstance().checkAvailability(this@MainActivity)
+            a.isSupported || a.isTransient
+        } catch (_: Exception) { false }
+
+        @JavascriptInterface
+        fun start() { runOnUiThread { startActivity(Intent(this@MainActivity, CrabArActivity::class.java)) } }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {

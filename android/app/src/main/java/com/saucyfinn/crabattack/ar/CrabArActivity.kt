@@ -1,0 +1,291 @@
+package com.saucyfinn.crabattack.ar
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.opengl.GLES30
+import android.opengl.GLSurfaceView
+import android.os.Build
+import android.os.Bundle
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowInsets
+import android.view.WindowInsetsController
+import android.view.WindowManager
+import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import com.google.ar.core.ArCoreApk
+import com.google.ar.core.exceptions.UnavailableException
+import com.saucyfinn.crabattack.ar.scene.SceneRenderer
+import javax.microedition.khronos.egl.EGLConfig
+import javax.microedition.khronos.opengles.GL10
+
+/** Crab Attack AR: the camera view with the game in it, and the on-screen display. Opened from the beach game. */
+class CrabArActivity : Activity() {
+    private val prefs by lazy { getSharedPreferences("crabAR", MODE_PRIVATE) }
+    private lateinit var game: CrabGame
+    private lateinit var host: CrabArHost
+    private lateinit var surface: GLSurfaceView
+    private var installRequested = false
+
+    // Display
+    private lateinit var roundText: TextView
+    private lateinit var heartsText: TextView
+    private lateinit var scoreText: TextView
+    private lateinit var messageText: TextView
+    private lateinit var hintText: TextView
+    private lateinit var placeButton: Button
+    private lateinit var ammoButton: Button
+    private lateinit var scanButton: Button
+    private lateinit var moveButton: Button
+    private lateinit var card: LinearLayout
+    private lateinit var cardTitle: TextView
+    private lateinit var cardDetail: TextView
+    private lateinit var cardPrimary: Button
+    private lateinit var cardSecondary: Button
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        game = CrabGame(object : CrabGame.Store {
+            override fun getInt(key: String) = prefs.getInt(key, 0)
+            override fun putInt(key: String, value: Int) { prefs.edit().putInt(key, value).apply() }
+        })
+        game.density = resources.displayMetrics.density
+        host = CrabArHost(this, game)
+        game.surface = host
+        game.onHud = { hud -> runOnUiThread { show(hud) } }
+        setContentView(buildViews())
+        hideSystemBars()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.CAMERA), 1)
+            return
+        }
+        if (host.session == null) {
+            try {
+                when (ArCoreApk.getInstance().requestInstall(this, !installRequested)) {
+                    ArCoreApk.InstallStatus.INSTALL_REQUESTED -> { installRequested = true; return }
+                    ArCoreApk.InstallStatus.INSTALLED -> {}
+                }
+            } catch (e: UnavailableException) {
+                Toast.makeText(this, "AR isn't available on this phone.", Toast.LENGTH_LONG).show()
+                finish(); return
+            }
+            if (!host.create()) {
+                Toast.makeText(this, "Couldn't start AR.", Toast.LENGTH_LONG).show()
+                finish(); return
+            }
+        }
+        host.onResume()
+        surface.onResume()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        if (::surface.isInitialized) surface.onPause()
+        host.onPause()
+    }
+
+    override fun onDestroy() {
+        host.onDestroy()
+        super.onDestroy()
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, results: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, results)
+        if (results.firstOrNull() != PackageManager.PERMISSION_GRANTED) {
+            Toast.makeText(this, "Crab Attack AR needs the camera to put crabs in your room.", Toast.LENGTH_LONG).show()
+            finish()
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) hideSystemBars()
+    }
+
+    // MARK: Views
+
+    private fun dp(v: Number) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics).toInt()
+
+    private fun label(size: Float, bold: Boolean = true) = TextView(this).apply {
+        setTextColor(CREAM)
+        textSize = size
+        if (bold) typeface = Typeface.DEFAULT_BOLD
+        setShadowLayer(6f, 0f, 2f, Color.argb(200, 0, 0, 0))
+    }
+
+    private fun pill(text: String, primary: Boolean = false, onTap: () -> Unit) = Button(this).apply {
+        this.text = text
+        isAllCaps = false
+        textSize = 16f
+        typeface = Typeface.DEFAULT_BOLD
+        setTextColor(if (primary) SEA else CREAM)
+        background = GradientDrawable().apply {
+            cornerRadius = dp(24).toFloat()
+            setColor(if (primary) CORAL else Color.argb(200, 16, 44, 56))
+            setStroke(dp(1), Color.argb(160, 115, 185, 174))
+        }
+        setPadding(dp(18), dp(8), dp(18), dp(8))
+        minHeight = dp(44)
+        stateListAnimator = null
+        setOnClickListener { onTap() }
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun buildViews(): View {
+        val root = FrameLayout(this)
+        surface = GLSurfaceView(this).apply {
+            setEGLContextClientVersion(3)
+            setEGLConfigChooser(8, 8, 8, 8, 16, 0)
+            preserveEGLContextOnPause = true
+            val renderer = SceneRenderer()
+            setRenderer(object : GLSurfaceView.Renderer {
+                override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
+                    renderer.onSurfaceCreated()
+                    host.onSurfaceCreated()
+                }
+                override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
+                    GLES30.glViewport(0, 0, width, height)
+                    game.scene.viewWidth = width; game.scene.viewHeight = height
+                    host.onSurfaceChanged(width, height)
+                }
+                override fun onDrawFrame(gl: GL10?) {
+                    val drewCamera = host.beforeFrame(renderer)
+                    game.frame()
+                    if (drewCamera) GLES30.glClear(GLES30.GL_DEPTH_BUFFER_BIT) else renderer.drawBackground(game.scene)
+                    renderer.draw(game.scene)
+                }
+            })
+            renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
+            setOnTouchListener { _, e ->
+                val x = e.x; val y = e.y; val at = e.eventTime / 1000.0
+                when (e.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> game.send { touchBegan(x, y, at) }
+                    MotionEvent.ACTION_MOVE -> game.send { touchMoved(x, y, at) }
+                    MotionEvent.ACTION_UP -> game.send { touchEnded(x, y, at) }
+                    MotionEvent.ACTION_CANCEL -> game.send { touchCancelled() }
+                }
+                true
+            }
+        }
+        root.addView(surface)
+
+        val overlay = FrameLayout(this)
+        overlay.fitsSystemWindows = true
+        root.addView(overlay, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+
+        val top = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), dp(12), dp(16), dp(8))
+        }
+        top.addView(pill("✕") { finish() })
+        roundText = label(15f).apply { setPadding(dp(12), 0, dp(8), 0) }
+        top.addView(roundText, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        heartsText = label(18f).apply { setPadding(0, 0, dp(12), 0) }
+        top.addView(heartsText)
+        scoreText = label(22f)
+        top.addView(scoreText)
+        overlay.addView(top, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP))
+
+        messageText = label(22f).apply { gravity = Gravity.CENTER; setPadding(dp(24), dp(84), dp(24), 0) }
+        overlay.addView(messageText, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP))
+
+        val bottom = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(16), 0, dp(16), dp(20))
+        }
+        hintText = label(14f, bold = false).apply { gravity = Gravity.CENTER; setPadding(0, 0, 0, dp(10)) }
+        bottom.addView(hintText)
+
+        card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(20), dp(18), dp(20), dp(18))
+            background = GradientDrawable().apply { cornerRadius = dp(24).toFloat(); setColor(Color.argb(225, 22, 60, 70)) }
+            isClickable = true   // so taps on the card don't throw
+        }
+        cardTitle = label(22f).apply { gravity = Gravity.CENTER; setTextColor(CORAL) }
+        cardDetail = label(15f, bold = false).apply { gravity = Gravity.CENTER; setPadding(0, dp(8), 0, dp(14)) }
+        cardPrimary = pill("", primary = true) { game.send { primaryPressed() } }
+        cardSecondary = pill("") { game.send { secondaryPressed() } }
+        card.addView(cardTitle); card.addView(cardDetail); card.addView(cardPrimary)
+        card.addView(cardSecondary, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
+        bottom.addView(card, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(12) })
+
+        placeButton = pill("🏰 Build here", primary = true) { game.send { placePressed() } }
+        bottom.addView(placeButton)
+
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        scanButton = pill("🔍 Scan") { game.send { toggleScan() } }
+        ammoButton = pill("🩴") { game.send { nextAmmo() } }.apply { textSize = 30f; minWidth = dp(76); minHeight = dp(76) }
+        moveButton = pill("🏰 Move") { game.send { movePressed() } }
+        row.addView(scanButton)
+        row.addView(ammoButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(16); marginEnd = dp(16) })
+        row.addView(moveButton)
+        bottom.addView(row)
+        overlay.addView(bottom, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
+        return root
+    }
+
+    private fun show(h: Hud) {
+        val placing = h.phase == CrabGame.Phase.PLACING
+        roundText.text = if (placing) "Crab Attack AR" else "Round ${h.round} · ${h.roundName}" +
+            (if (h.phase == CrabGame.Phase.PLAYING) "  🦀 ${h.crabsLeft}" else "")
+        heartsText.text = if (placing) "" else "❤️".repeat(h.hearts.coerceAtLeast(0)) + "🤍".repeat((CrabRules.hearts - h.hearts).coerceAtLeast(0))
+        scoreText.text = if (placing) (if (h.best > 0) "Best ${h.best}" else "") else "${h.score}"
+        messageText.text = h.message
+        hintText.text = h.hint
+        hintText.visibility = if (h.hint.isEmpty()) View.GONE else View.VISIBLE
+        placeButton.visibility = if (placing && h.canPlace) View.VISIBLE else View.GONE
+        card.visibility = if (h.title.isEmpty()) View.GONE else View.VISIBLE
+        cardTitle.text = h.title
+        cardDetail.text = h.detail
+        cardPrimary.text = h.primary
+        cardSecondary.text = h.secondary
+        cardSecondary.visibility = if (h.secondary.isEmpty()) View.GONE else View.VISIBLE
+        val playing = h.phase == CrabGame.Phase.PLAYING
+        ammoButton.visibility = if (playing) View.VISIBLE else View.GONE
+        ammoButton.text = h.ammo.emoji
+        ammoButton.alpha = 0.4f + 0.6f * h.ammoReady
+        ammoButton.isEnabled = h.canSwitchAmmo
+        scanButton.visibility = if (placing || playing) View.GONE else View.VISIBLE
+        scanButton.text = if (h.scanOn) "🔍 Hide scan" else "🔍 Scan"
+        moveButton.visibility = if (h.phase == CrabGame.Phase.READY) View.VISIBLE else View.GONE
+    }
+
+    private fun hideSystemBars() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.insetsController?.apply {
+                hide(WindowInsets.Type.systemBars())
+                systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+                View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+        }
+    }
+
+    companion object {
+        private val SEA = Color.rgb(16, 44, 56)
+        private val CREAM = Color.rgb(255, 245, 217)
+        private val CORAL = Color.rgb(255, 189, 132)
+    }
+}

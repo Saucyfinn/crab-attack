@@ -1,0 +1,97 @@
+package com.saucyfinn.crabattack.ar
+
+/*
+ * Crab Attack AR: the rules, shared word for word with the iPhone version (ios/CrabAttack/ARCrabRules.swift).
+ *
+ * Your sandcastle stands on a real floor or table. Crabs come up from the "sea" (the far side of the castle from
+ * where you stood when you built it) and scuttle round your real furniture to reach it. Flick the screen to throw
+ * jandals, beach balls and water bombs at them. Three crabs reaching the castle ends the game.
+ *
+ * Every length here is in metres at floor size. On a table the whole game is shrunk by `tableScale`.
+ */
+
+enum class CrabKind(val hp: Int, val radius: Float, val speed: Float, val points: Int) {
+    NORMAL(1, 0.045f, 0.16f, 10),
+    JUMPY(1, 0.040f, 0.20f, 15),     // hops sideways every so often
+    SHELL(2, 0.050f, 0.12f, 20),     // needs two hits (or one water bomb)
+    KING(5, 0.080f, 0.09f, 60),      // big, slow, wears a crown
+}
+
+enum class Ammo(val label: String, val emoji: String, val hitRadius: Float, val damage: Int,
+                     val bounces: Int, val pierce: Int, val splash: Float, val recharge: Double, val unlockRound: Int) {
+    JANDAL("Jandal", "🩴", 0.06f, 1, 0, 1, 0f, 0.0, 1),
+    BEACH_BALL("Beach ball", "🏐", 0.09f, 1, 2, 3, 0f, 0.0, 3),
+    WATER_BOMB("Water bomb", "💧", 0.07f, 2, 0, 1, 0.25f, 4.0, 5),
+}
+
+/** One round of a lap. `surges` waves of `perSurge` crabs, `gap` seconds apart. Pop-up rounds use `popups` instead. */
+data class ArRound(
+    val name: String,
+    val surges: Int,
+    val perSurge: Int,
+    val gap: Double,
+    val news: String,
+    val wet: Boolean = false,
+    val arc: Float = 70f,             // half-width in degrees of the sea the crabs come from
+    val jumpy: Float = 0f,            // share of crabs that are jumpy
+    val shell: Float = 0f,            // share of crabs with shells
+    val kings: Int = 0,               // kings per surge (in the last two surges, `lastKings`)
+    val lastKings: Int = 0,
+    val train: Boolean = false,       // each surge comes in a single file from one spot
+    val popups: Int = 0,
+)
+
+object CrabRules {
+    const val tableScale = 0.35f
+    const val hearts = 3
+    const val gravity = 9.8f
+    /** Crabs within this of the castle's centre have reached it. */
+    const val castleRadius = 0.14f
+    /** How far from the castle crabs come up, at floor size. */
+    const val spawnMin = 1.5f
+    const val spawnMax = 2.4f
+    /** Seconds between crabs of one surge. */
+    const val stagger = 0.4
+    /** Kills within this many seconds of each other build a combo (×2, ×3, up to ×4). */
+    const val comboWindow = 1.5
+    const val popupLife = 2.2
+    const val roundBonus = 100
+    const val heartBonus = 100
+
+    val rounds = listOf(
+        ArRound("Beach day", 3, 4, 5.0, "Flick up to throw a jandal. Crabs walk round your furniture, so watch the sides!"),
+        ArRound("Incoming tide", 3, 5, 4.5, "Wet sand: the crabs are quicker.", wet = true),
+        ArRound("Both sides", 4, 5, 4.5, "Shell crabs need two hits. New: the beach ball bounces through up to three crabs.", arc = 110f, shell = 0.25f),
+        ArRound("Crab parade", 4, 6, 4.0, "Jumpy crabs hop sideways.", arc = 110f, jumpy = 0.3f, shell = 0.2f),
+        ArRound("Diving crabs", 5, 6, 4.0, "King crabs! New: water bombs splash every crab nearby.", arc = 110f, jumpy = 0.2f, shell = 0.25f, kings = 1),
+        ArRound("Pop-up crabs", 0, 0, 0.0, "Crabs pop up out of the sand. Hit them before they duck!", popups = 16),
+        ArRound("Crab train", 6, 7, 3.6, "Crabs come in single file.", arc = 120f, jumpy = 0.3f, shell = 0.3f, kings = 1, train = true),
+        ArRound("Last tide", 6, 7, 3.4, "Everything at once, and two kings at the end.", arc = 140f, jumpy = 0.3f, shell = 0.3f, kings = 1, lastKings = 2),
+    )
+
+    /** Round 1, 2, 3 ... forever: after round 8 the lap starts again, tougher each time. */
+    fun round(n: Int): ArRound = rounds[(n - 1) % rounds.size]
+    fun lap(n: Int): Int = (n - 1) / rounds.size
+
+    /** More crabs and faster crabs on each lap after the first. */
+    fun countScale(n: Int): Float = 1f + 0.25f * lap(n)
+    fun speedScale(n: Int): Float = 1f + 0.08f * lap(n)
+
+    fun unlocked(n: Int): List<Ammo> = Ammo.entries.filter { n >= it.unlockRound || lap(n) > 0 }
+
+    /** Points for a combo of `chain` kills in a row. */
+    fun comboMultiplier(chain: Int): Int = chain.coerceIn(1, 4)
+
+    /**
+     * A flick's launch speed, in metres a second at floor size: `upSpeed` is how fast the finger was moving up the
+     * screen when it let go, in points (dp) a second. Too slow is not a throw.
+     */
+    fun launchSpeed(upSpeed: Float): Float? {
+        if (upSpeed < 250f) return null
+        val p = ((upSpeed - 250f) / (2200f - 250f)).coerceIn(0f, 1f)
+        return 1.6f + 4.4f * p
+    }
+
+    /** Throws leave the hand at this angle above level. */
+    const val launchAngleDegrees = 38f
+}

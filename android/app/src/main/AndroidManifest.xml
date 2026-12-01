@@ -3,6 +3,10 @@
 
     <!-- Sends the game's anonymous attribution events to the Worker (worker/index.js). -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Crab Attack AR: the camera shows your room, and ARCore (optional) tracks it. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera.ar" android:required="false" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <application
         android:allowBackup="true"
@@ -19,6 +23,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity
+            android:name=".ar.CrabArActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+        <!-- AR is an extra: the beach game works without ARCore, and the Play Store still offers the app to every phone. -->
+        <meta-data android:name="com.google.ar.core" android:value="optional" />
     </application>
 
 </manifest>
