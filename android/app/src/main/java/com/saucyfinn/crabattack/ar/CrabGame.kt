@@ -44,9 +44,12 @@ data class Hud(
     val primary: String,
     val secondary: String,
     val canPlace: Boolean,
-    val scanOn: Boolean,
-    val scanned: Int,
+    /** Markers at the screen's edge pointing to crabs you can't see. */
+    val arrows: List<EdgeArrow>,
 )
+
+/** A crab (or crabs) off the screen: where its marker goes (pixels), the way to turn (radians, 0 = right, π/2 = down). */
+data class EdgeArrow(val x: Float, val y: Float, val angle: Float, var count: Int, var king: Boolean)
 
 /** Something the AR session can do for the game. */
 interface ArSurface {
@@ -288,7 +291,6 @@ class CrabGame(private val store: Store) {
         c.runAction(Action.scaleTo(s, 0.4).timing(com.saucyfinn.crabattack.ar.scene.Timing.EASE_OUT))
         grid = ObstacleGrid(at.x, at.z, at.y, s, onTable)
         updatePlanes(planes, pov.worldPosition.y)
-        scanOn = true
         startRound(1, fresh = true)
     }
 
@@ -304,7 +306,7 @@ class CrabGame(private val store: Store) {
         if (ammo.unlockRound > n && CrabRules.lap(n) == 0) ammo = Ammo.JANDAL
         phase = Phase.READY
         title = "Round $n · ${r.name}"
-        detail = r.news + if (n == 1) "\n\nWalk round the castle so the crabs can see your furniture: red tiles show what they'll go round." else ""
+        detail = r.news + if (n == 1) "\n\nWalk round the castle first, so the crabs know their way round your furniture." else ""
         primary = "Start round"
         secondary = ""
     }
@@ -312,8 +314,6 @@ class CrabGame(private val store: Store) {
     private fun begin() {
         val r = CrabRules.round(round)
         phase = Phase.PLAYING
-        scanOn = false
-        refreshScan()
         title = ""; detail = ""; primary = ""; secondary = ""
         surgesDone = 0
         surgeIn = 1.5
@@ -358,6 +358,7 @@ class CrabGame(private val store: Store) {
                 pending.add(Pending(roundTime + k * CrabRules.stagger * (if (r.train) 1.4 else 1.0), kind, angle))
             }
             surgesDone++
+            warnIfUnseen(rotate(seaDir, centre))
         }
         val due = pending.filter { it.at <= roundTime }
         pending.removeAll(due)
@@ -442,8 +443,6 @@ class CrabGame(private val store: Store) {
         detail = "+$bonus for the castle (${hearts} ❤️ left)\nNext: ${next.name}" + (unlock?.let { "\nNew: ${it.emoji} ${it.label}" } ?: "")
         primary = "Next round"
         secondary = ""
-        scanOn = true
-        refreshScan()
     }
 
     private fun gameOver() {
@@ -893,7 +892,6 @@ class CrabGame(private val store: Store) {
 
     fun placePressed() { if (phase == Phase.PLACING && reticleAt != null) place() }
 
-    fun toggleScan() { scanOn = !scanOn; scanVersion = -1; refreshScan() }
 
     /** Pick the castle up and build it somewhere else. */
     fun movePressed() {
@@ -916,14 +914,74 @@ class CrabGame(private val store: Store) {
         val hint = when (phase) {
             Phase.PLACING -> if (reticleAt == null) "Point your phone at the floor or a table and move it slowly." else ""
             Phase.PLAYING -> if (round == 1 && roundTime < 10) "Swipe across crabs to swat them with your towel, or flick up to throw." else ""
-            Phase.READY, Phase.CLEARED -> if (surface?.hasDepth == true) "Red tiles: things the crabs will walk round."
-                else "This phone has no depth sensor, so crabs only know about walls and tables it has found."
+            Phase.READY, Phase.CLEARED -> ""
             Phase.OVER -> ""
         }
         val msg = if (phase == Phase.PLACING) message else if (now < messageUntil) message else ""
         onHud?.invoke(Hud(phase, round, r.name, score, best, hearts, alive + (if (phase == Phase.PLAYING) toCome else 0),
             ammo, ready, CrabRules.unlocked(round).size > 1, msg, hint, title, detail, primary, secondary,
-            reticleAt != null, scanOn, grid?.blockedCount ?: 0))
+            reticleAt != null, if (phase == Phase.PLAYING) offscreenArrows() else emptyList()))
+    }
+
+    // MARK: Crabs you can't see
+
+    /** Where a world point is relative to the camera: x right, y up, z behind (metres). */
+    private fun cameraLocal(p: Vec3): Vec3? {
+        val pov = scene.pointOfView ?: return null
+        val d = p - pov.worldPosition
+        return Vec3(d.dot(pov.worldRight), d.dot(pov.worldUp), -d.dot(pov.worldFront))
+    }
+
+    private fun onScreen(p: Vec3): Boolean {
+        val local = cameraLocal(p) ?: return true
+        if (local.z >= 0f) return false
+        val sp = scene.projectPoint(p)
+        return sp.x >= 0 && sp.x <= scene.viewWidth && sp.y >= 0 && sp.y <= scene.viewHeight
+    }
+
+    /** A wave is starting where you aren't looking: say which way to turn. */
+    private fun warnIfUnseen(dir: Vec2) {
+        val at = Vec2(castlePos.x, castlePos.z) + dir * (CrabRules.spawnMin * s)
+        val p = Vec3(at.x, castlePos.y, at.y)
+        if (onScreen(p)) return
+        val local = cameraLocal(p) ?: return
+        val side = if (local.z > 0 && abs(local.x) < local.z) "behind you" else if (local.x < 0) "your left" else "your right"
+        notice("🦀 Crabs coming from $side!")
+        onWarn?.invoke()
+    }
+
+    /** Called when a wave starts off the screen (the activity buzzes the phone). */
+    var onWarn: (() -> Unit)? = null
+
+    /**
+     * A marker at the edge of the screen for every crab that's off it, pointing the way to turn. Crabs close together
+     * on screen share one marker with a count.
+     */
+    private fun offscreenArrows(): List<EdgeArrow> {
+        val w = scene.viewWidth.toFloat(); val h = scene.viewHeight.toFloat()
+        // Keep clear of the score bar at the top and the buttons at the bottom.
+        val left = 34 * density; val right = w - 34 * density; val top = 120 * density; val bottom = h - 150 * density
+        if (right <= left || bottom <= top) return emptyList()
+        val cx = (left + right) / 2; val cy = (top + bottom) / 2
+        val out = ArrayList<EdgeArrow>()
+        for (c in crabs) {
+            if (c.dead) continue
+            val p = Vec3(c.pos.x, c.y + c.kind.radius * s, c.pos.y)
+            if (onScreen(p)) continue
+            val local = cameraLocal(p) ?: continue
+            var dx = local.x; var dy = -local.y
+            if (local.z > 0) dy = abs(dy) + local.z * 0.5f    // behind you: point down and to its side
+            val len = sqrt(dx * dx + dy * dy)
+            if (len < 0.0001f) { dx = 0f; dy = 1f } else { dx /= len; dy /= len }
+            val tx = if (abs(dx) > 0.0001f) (right - cx) / abs(dx) else Float.MAX_VALUE
+            val ty = if (abs(dy) > 0.0001f) (bottom - cy) / abs(dy) else Float.MAX_VALUE
+            val t = min(tx, ty)
+            val x = cx + dx * t; val y = cy + dy * t
+            val near = out.firstOrNull { sqrt((it.x - x) * (it.x - x) + (it.y - y) * (it.y - y)) < 48 * density }
+            if (near != null) { near.count++; near.king = near.king || c.kind == CrabKind.KING }
+            else out.add(EdgeArrow(x, y, atan2(dy, dx), 1, c.kind == CrabKind.KING))
+        }
+        return out
     }
 
     // MARK: Helpers

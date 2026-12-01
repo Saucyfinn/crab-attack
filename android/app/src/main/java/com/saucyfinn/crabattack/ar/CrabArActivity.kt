@@ -40,6 +40,7 @@ class CrabArActivity : Activity() {
     private lateinit var host: CrabArHost
     private lateinit var surface: GLSurfaceView
     private lateinit var trail: TrailView
+    private lateinit var edges: EdgeView
     private var installRequested = false
 
     // Display
@@ -50,7 +51,6 @@ class CrabArActivity : Activity() {
     private lateinit var hintText: TextView
     private lateinit var placeButton: Button
     private lateinit var ammoButton: Button
-    private lateinit var scanButton: Button
     private lateinit var moveButton: Button
     private lateinit var card: LinearLayout
     private lateinit var cardTitle: TextView
@@ -69,6 +69,7 @@ class CrabArActivity : Activity() {
         host = CrabArHost(this, game)
         game.surface = host
         game.onHud = { hud -> runOnUiThread { show(hud) } }
+        game.onWarn = { runOnUiThread { surface.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS) } }
         setContentView(buildViews())
         hideSystemBars()
     }
@@ -191,6 +192,8 @@ class CrabArActivity : Activity() {
         root.addView(surface)
         trail = TrailView()
         root.addView(trail, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        edges = EdgeView()
+        root.addView(edges, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
 
         val overlay = FrameLayout(this)
         overlay.fitsSystemWindows = true
@@ -240,10 +243,8 @@ class CrabArActivity : Activity() {
         bottom.addView(placeButton)
 
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        scanButton = pill("🔍 Scan") { game.send { toggleScan() } }
         moveButton = pill("🏰 Move") { game.send { movePressed() } }
-        row.addView(scanButton)
-        row.addView(moveButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(16) })
+        row.addView(moveButton)
         bottom.addView(row)
         overlay.addView(bottom, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
         // In the corner, so the middle of the screen, where flicks and swipes start, is free.
@@ -275,8 +276,8 @@ class CrabArActivity : Activity() {
         ammoButton.text = h.ammo.emoji
         ammoButton.alpha = 0.4f + 0.6f * h.ammoReady
         ammoButton.isEnabled = h.canSwitchAmmo
-        scanButton.visibility = if (placing || playing) View.GONE else View.VISIBLE
-        scanButton.text = if (h.scanOn) "🔍 Hide scan" else "🔍 Scan"
+        edges.arrows = h.arrows
+        edges.invalidate()
         moveButton.visibility = if (h.phase == CrabGame.Phase.READY) View.VISIBLE else View.GONE
     }
 
@@ -306,6 +307,41 @@ class CrabArActivity : Activity() {
             path.moveTo(points[0].first, points[0].second)
             for (p in points.drop(1)) path.lineTo(p.first, p.second)
             canvas.drawPath(path, paint)
+        }
+    }
+
+    /** Markers at the screen's edge for crabs you can't see, pointing the way to turn. Doesn't take touches. */
+    private inner class EdgeView : View(this@CrabArActivity) {
+        var arrows: List<EdgeArrow> = emptyList()
+        private val disc = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(215, 16, 44, 56) }
+        private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = CORAL; style = Paint.Style.STROKE; strokeWidth = dp(2).toFloat() }
+        private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = CORAL }
+        private val emoji = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = dp(24).toFloat(); textAlign = Paint.Align.CENTER }
+        private val badge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = SEA; textSize = dp(12).toFloat(); textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD
+        }
+        private val tri = Path()
+
+        override fun onDraw(canvas: Canvas) {
+            val r = dp(23).toFloat()
+            for (a in arrows) {
+                canvas.save()
+                canvas.translate(a.x, a.y)
+                canvas.save()
+                canvas.rotate(Math.toDegrees(a.angle.toDouble()).toFloat())
+                tri.reset()
+                tri.moveTo(r + dp(16), 0f); tri.lineTo(r + dp(4), -dp(9).toFloat()); tri.lineTo(r + dp(4), dp(9).toFloat()); tri.close()
+                canvas.drawPath(tri, fill)
+                canvas.restore()
+                canvas.drawCircle(0f, 0f, r, disc)
+                canvas.drawCircle(0f, 0f, r, ring)
+                canvas.drawText(if (a.king) "👑" else "🦀", 0f, dp(8).toFloat(), emoji)
+                if (a.count > 1) {
+                    canvas.drawCircle(dp(17).toFloat(), -dp(17).toFloat(), dp(10).toFloat(), fill)
+                    canvas.drawText("${a.count}", dp(17).toFloat(), -dp(13).toFloat(), badge)
+                }
+                canvas.restore()
+            }
         }
     }
 

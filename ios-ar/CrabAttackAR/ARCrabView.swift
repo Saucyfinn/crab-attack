@@ -15,6 +15,30 @@ struct ARCrabView: View {
         let h = game.hud
         ZStack {
             ARCrabContainer(game: game).ignoresSafeArea()
+            // Crabs off the screen: a marker at the edge pointing the way to turn.
+            ZStack {
+                ForEach(h.arrows) { a in
+                    ZStack {
+                        Image(systemName: "arrowtriangle.right.fill")
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundStyle(coral)
+                            .offset(x: 30)
+                            .rotationEffect(.radians(a.angle))
+                        Circle().fill(sea.opacity(0.85)).frame(width: 46, height: 46)
+                            .overlay(Circle().stroke(coral, lineWidth: 2))
+                        Text(a.king ? "👑" : "🦀").font(.system(size: 24))
+                        if a.count > 1 {
+                            Text("\(a.count)").font(.caption.bold()).foregroundStyle(sea)
+                                .padding(.horizontal, 6).padding(.vertical, 2)
+                                .background(coral, in: Capsule())
+                                .offset(x: 16, y: -18)
+                        }
+                    }
+                    .position(x: a.x, y: a.y)
+                }
+            }
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
             VStack(spacing: 10) {
                 topBar(h)
                 if !h.message.isEmpty {
@@ -88,9 +112,6 @@ struct ARCrabView: View {
     /// Buttons sit to the sides, so the middle of the screen, where flicks and swipes start, is free.
     @ViewBuilder private func bottomRow(_ h: ARCrabHud) -> some View {
         HStack(spacing: 16) {
-            if h.phase == .ready || h.phase == .cleared || h.phase == .over {
-                pill(h.scanOn ? "🔍 Hide scan" : "🔍 Scan") { game.toggleScan() }
-            }
             if h.phase == .ready { pill("🏰 Move") { game.movePressed() } }
             Spacer()
             if h.phase == .playing {

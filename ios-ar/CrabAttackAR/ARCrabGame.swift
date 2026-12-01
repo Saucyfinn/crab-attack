@@ -23,8 +23,18 @@ struct ARCrabHud: Equatable {
     var primary = ""
     var secondary = ""
     var canPlace = false
-    var scanOn = false
     var lidar = false
+    /// Markers at the screen's edge pointing to crabs you can't see.
+    var arrows: [Arrow] = []
+
+    struct Arrow: Equatable, Identifiable {
+        var id: Int
+        var x: Double
+        var y: Double
+        var angle: Double      // radians, the way to turn to see it (0 = right, π/2 = down)
+        var count: Int
+        var king: Bool
+    }
 }
 
 /// Crab Attack AR, iPhone. ARKit tracks the room; on iPhones with LiDAR its scene mesh is both the crabs' map of the
@@ -344,7 +354,6 @@ final class ARCrabGame: NSObject, ObservableObject, ARSCNViewDelegate {
         grid = ARCrabGrid(centreX: at.x, centreZ: at.z, surfaceY: at.y, scale: s, onTable: onTable)
         grid?.commit()
         mapTimer = 0
-        scanOn = true
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         startRound(1, fresh: true)
     }
@@ -361,7 +370,7 @@ final class ARCrabGame: NSObject, ObservableObject, ARSCNViewDelegate {
         if ammo.unlockRound > n && CrabRules.lap(n) == 0 { ammo = .jandal }
         phase = .ready
         title = "Round \(n) · \(r.name)"
-        detail = r.news + (n == 1 ? "\n\nWalk round the castle so the crabs can see your furniture: red tiles show what they'll go round." : "")
+        detail = r.news + (n == 1 ? "\n\nWalk round the castle first, so the crabs know their way round your furniture." : "")
         primary = "Start round"
         secondary = ""
     }
@@ -369,8 +378,6 @@ final class ARCrabGame: NSObject, ObservableObject, ARSCNViewDelegate {
     private func begin() {
         let r = CrabRules.round(round)
         phase = .playing
-        scanOn = false
-        refreshScan()
         title = ""; detail = ""; primary = ""; secondary = ""
         surgesDone = 0
         surgeIn = 1.5
@@ -414,6 +421,7 @@ final class ARCrabGame: NSObject, ObservableObject, ARSCNViewDelegate {
                 pending.append(Pending(at: roundTime + Double(k) * CrabRules.stagger * (r.train ? 1.4 : 1), kind: kind, angle: angle))
             }
             surgesDone += 1
+            warnIfUnseen(Self.rotate(seaDir, centre))
         }
         let due = pending.filter { $0.at <= roundTime }
         pending.removeAll { $0.at <= roundTime }
@@ -495,8 +503,6 @@ final class ARCrabGame: NSObject, ObservableObject, ARSCNViewDelegate {
         detail = "+\(bonus) for the castle (\(hearts) ❤️ left)\nNext: \(next.name)" + (unlock.map { "\nNew: \($0.emoji) \($0.label)" } ?? "")
         primary = "Next round"
         secondary = ""
-        scanOn = true
-        refreshScan()
         UINotificationFeedbackGenerator().notificationOccurred(.success)
     }
 
@@ -968,7 +974,6 @@ final class ARCrabGame: NSObject, ObservableObject, ARSCNViewDelegate {
 
     func placePressed() { if phase == .placing && reticleAt != nil { place() }; pushHud() }
 
-    func toggleScan() { scanOn.toggle(); scanVersion = -1; refreshScan(); pushHud() }
 
     func nextAmmo() {
         let open = CrabRules.unlocked(round)
@@ -1000,8 +1005,7 @@ final class ARCrabGame: NSObject, ObservableObject, ARSCNViewDelegate {
         switch phase {
         case .placing: hint = reticleAt == nil ? "Point your phone at the floor or a table and move it slowly." : ""
         case .playing: hint = round == 1 && roundTime < 10 ? "Swipe across crabs to swat them with your towel, or flick up to throw." : ""
-        case .ready, .cleared: hint = Self.lidar ? "Red tiles: things the LiDAR scanner found. Crabs walk round them."
-            : "No LiDAR on this iPhone, so crabs only know about walls and things it has tracked."
+        case .ready, .cleared: hint = ""
         case .over: hint = ""
         }
         var h = ARCrabHud()
@@ -1010,8 +1014,70 @@ final class ARCrabGame: NSObject, ObservableObject, ARSCNViewDelegate {
         h.ammo = ammo; h.ammoReady = ready; h.canSwitchAmmo = CrabRules.unlocked(round).count > 1
         h.message = phase == .placing || now < messageUntil ? message : ""
         h.hint = hint; h.title = title; h.detail = detail; h.primary = primary; h.secondary = secondary
-        h.canPlace = reticleAt != nil; h.scanOn = scanOn; h.lidar = Self.lidar
+        h.canPlace = reticleAt != nil; h.lidar = Self.lidar
+        h.arrows = phase == .playing ? offscreenArrows() : []
         if h != hud { hud = h }
+    }
+
+    // MARK: Crabs you can't see
+
+    /// Where a world point is relative to the camera: x right, y up, z behind (metres).
+    private func cameraLocal(_ p: SIMD3<Float>) -> SIMD3<Float>? {
+        guard let pov = view?.pointOfView else { return nil }
+        let d = p - pov.simdWorldPosition
+        return SIMD3(simd_dot(d, pov.simdWorldRight), simd_dot(d, pov.simdWorldUp), -simd_dot(d, pov.simdWorldFront))
+    }
+
+    private func onScreen(_ p: SIMD3<Float>) -> Bool {
+        guard let view else { return true }
+        let sp = view.projectPoint(SCNVector3(p))
+        let b = view.bounds
+        return sp.z > 0 && sp.z < 1 && CGFloat(sp.x) >= 0 && CGFloat(sp.x) <= b.width && CGFloat(sp.y) >= 0 && CGFloat(sp.y) <= b.height
+    }
+
+    /// A wave is starting where you aren't looking: say which way to turn, with a buzz.
+    private func warnIfUnseen(_ dir: SIMD2<Float>) {
+        let home = SIMD2(castlePos.x, castlePos.z)
+        let at = home + dir * (CrabRules.spawnMin * s)
+        let p = SIMD3(at.x, castlePos.y, at.y)
+        guard !onScreen(p), let local = cameraLocal(p) else { return }
+        let side: String
+        if local.z > 0 && abs(local.x) < local.z { side = "behind you" }
+        else { side = local.x < 0 ? "your left" : "your right" }
+        notice("🦀 Crabs coming from \(side)!")
+        UINotificationFeedbackGenerator().notificationOccurred(.warning)
+    }
+
+    /// A marker at the edge of the screen for every crab that's off it, pointing the way to turn.
+    /// Crabs close together on screen share one marker with a count.
+    private func offscreenArrows() -> [ARCrabHud.Arrow] {
+        guard let view else { return [] }
+        let b = view.bounds
+        // Keep clear of the score bar at the top and the buttons at the bottom.
+        let left: CGFloat = 34, right = b.width - 34, top: CGFloat = 120, bottom = b.height - 150
+        guard right > left, bottom > top else { return [] }
+        let cx = (left + right) / 2, cy = (top + bottom) / 2
+        var out: [ARCrabHud.Arrow] = []
+        for c in crabs where !c.dead {
+            let p = SIMD3(c.pos.x, c.y + c.kind.radius * s, c.pos.y)
+            guard !onScreen(p), let local = cameraLocal(p) else { continue }
+            var dx = CGFloat(local.x), dy = CGFloat(-local.y)
+            if local.z > 0 {
+                // Behind you: point down and to the side it's on.
+                dy = abs(dy) + CGFloat(local.z) * 0.5
+            }
+            let len = hypot(dx, dy)
+            if len < 0.0001 { dx = 0; dy = 1 } else { dx /= len; dy /= len }
+            let t = min(abs(dx) > 0.0001 ? (right - cx) / abs(dx) : .infinity, abs(dy) > 0.0001 ? (bottom - cy) / abs(dy) : .infinity)
+            let x = Double(cx + dx * t), y = Double(cy + dy * t)
+            if let k = out.firstIndex(where: { hypot($0.x - x, $0.y - y) < 48 }) {
+                out[k].count += 1
+                out[k].king = out[k].king || c.kind == .king
+            } else {
+                out.append(.init(id: out.count, x: x, y: y, angle: Double(atan2(dy, dx)), count: 1, king: c.kind == .king))
+            }
+        }
+        return out
     }
 
     // MARK: Helpers
