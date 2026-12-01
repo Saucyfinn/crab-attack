@@ -270,7 +270,7 @@ class CrabArActivity : Activity() {
         cardSecondary.text = h.secondary
         cardSecondary.visibility = if (h.secondary.isEmpty()) View.GONE else View.VISIBLE
         val playing = h.phase == CrabGame.Phase.PLAYING
-        trail.enabled = playing
+        trail.showing = playing
         ammoButton.visibility = if (playing) View.VISIBLE else View.GONE
         ammoButton.text = h.ammo.emoji
         ammoButton.alpha = 0.4f + 0.6f * h.ammoReady
@@ -282,7 +282,7 @@ class CrabArActivity : Activity() {
 
     /** The towel's swish: a short trail behind the finger while playing. Doesn't take touches. */
     private inner class TrailView : View(this@CrabArActivity) {
-        var enabled = false
+        var showing = false
         private val points = ArrayList<Triple<Float, Float, Long>>()
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.argb(215, 255, 189, 132); style = Paint.Style.STROKE
@@ -301,7 +301,7 @@ class CrabArActivity : Activity() {
         }
 
         override fun onDraw(canvas: Canvas) {
-            if (!enabled || points.size < 2) return
+            if (!showing || points.size < 2) return
             path.reset()
             path.moveTo(points[0].first, points[0].second)
             for (p in points.drop(1)) path.lineTo(p.first, p.second)
