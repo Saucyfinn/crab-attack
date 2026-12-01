@@ -210,11 +210,11 @@ class CrabGame(private val store: Store) {
     // MARK: Map of the room
 
     /** Points the depth sensor saw this frame, in world space: x, y, z, x, y, z ... */
-    fun addDepthPoints(points: FloatArray, count: Int) {
+    fun addDepthPoints(points: FloatArray, count: Int, keep: Float = 0.97f, weight: Float = 1f) {
         val g = grid ?: return
-        g.fade(0.97f)
+        g.fade(keep)
         var k = 0
-        while (k < count) { g.add(points[k * 3], points[k * 3 + 1], points[k * 3 + 2]); k++ }
+        while (k < count) { g.add(points[k * 3], points[k * 3 + 1], points[k * 3 + 2], weight); k++ }
     }
 
     fun updatePlanes(found: List<FoundPlane>, cameraY: Float) {

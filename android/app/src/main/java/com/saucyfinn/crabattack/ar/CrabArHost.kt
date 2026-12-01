@@ -174,7 +174,10 @@ class CrabArHost(private val activity: Activity, private val game: CrabGame) : A
                 camera.getProjectionMatrix(proj, 0, cam.zNear, cam.zFar)
                 cam.projectionOverride = proj
             }
-            if (depthSupported) useDepth(f, renderer) else renderer.depthTexture = 0
+            if (depthSupported) useDepth(f, renderer) else {
+                renderer.depthTexture = 0
+                if (game.grid != null && ++depthTimer >= 10) { depthTimer = 0; mapPointCloud(f) }
+            }
             if (++planeTimer >= 15) {
                 planeTimer = 0
                 game.updatePlanes(readPlanes(s), pose.ty())
@@ -266,6 +269,21 @@ class CrabArHost(private val activity: Activity, private val game: CrabGame) : A
             v += step
         }
         game.addDepthPoints(points, count)
+    }
+
+    /** No depth on this phone: use the points ARCore tracks instead (fewer, so they count for less and last longer). */
+    private fun mapPointCloud(f: Frame) {
+        try {
+            f.acquirePointCloud().use { cloud ->
+                val buf = cloud.points
+                val count = buf.remaining() / 4
+                if (count * 3 > points.size) points = FloatArray(count * 3)
+                for (i in 0 until count) {
+                    points[i * 3] = buf.get(i * 4); points[i * 3 + 1] = buf.get(i * 4 + 1); points[i * 3 + 2] = buf.get(i * 4 + 2)
+                }
+                game.addDepthPoints(points, count, keep = 0.99f, weight = 0.5f)
+            }
+        } catch (_: Exception) {}
     }
 
     private fun readPlanes(s: Session): List<FoundPlane> {

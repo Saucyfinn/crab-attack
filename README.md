@@ -61,7 +61,32 @@ npx wrangler d1 execute crab-attack --remote --command "SELECT utm_source, utm_c
 
 Open the `android/` folder in Android Studio and press Run. Like the iOS app, it shows the game full-screen in a WebView and bundles the repo's `index.html` at build time. From the command line: `cd android && ./gradlew assembleDebug` builds `app/build/outputs/apk/debug/app-debug.apk` (Java 17+ is required; Android Studio's bundled runtime works). Minimum Android version is 8.0.
 
-## Development
+## Crab Attack AR
+
+The iPhone and Android apps also have an AR game, in the style of Spitball AR: your sandcastle stands on your real floor or table and crabs scuttle in round your furniture. The start screen shows **🦀 Play in AR** only inside the apps, on phones that can run it (`window.crabAR` from the iPhone app, `window.crabARNative` from the Android app); the web game has no AR. The beach game is unchanged.
+
+**How it plays.** Point the phone at the floor or a table and tap to build the castle (a table gets a small tabletop beach, 35% size). The side of the castle away from you is the sea. Before each round, walk round so the phone can see the room: **🔍 Scan** shows red tiles on everything the crabs will walk round, and **🏰 Move** builds the castle somewhere else. Then flick up on the screen to throw: harder goes further, a sideways flick curves the throw, and a white ring shows where it will land while your finger is down. Three crabs reaching the castle ends the game; **Retry round** or **Start over**.
+
+| Round | Crabs | New |
+|---|---|---|
+| 1 Beach day | 3 surges × 4 | jandals |
+| 2 Incoming tide | 3 × 5 | wet sand: faster crabs |
+| 3 Both sides | 4 × 5 | shell crabs (two hits), beach ball (bounces twice, through up to three crabs) |
+| 4 Crab parade | 4 × 6 | jumpy crabs hop sideways |
+| 5 Diving crabs | 5 × 6 | king crabs (five hits), water bomb (splashes everything within 25 cm, 4 s recharge) |
+| 6 Pop-up crabs | 16 pop-ups | hit them before they duck |
+| 7 Crab train | 6 × 7 | single file |
+| 8 Last tide | 6 × 7 | two kings in the last two surges |
+
+After round 8 the rounds come round again with 25% more crabs and 8% more speed each lap. Kills within 1.5 s build a combo (up to ×4); each cleared round adds 100 plus 100 per heart left. Best score is kept on the device.
+
+**How crabs find their way.** Both apps keep a 120 × 120 grid of 5 cm cells round the castle (`ARCrabGrid.swift`, `ObstacleGrid.kt`, the same rules). Depth points between 5 cm and 25 cm above the surface block a cell; points on the surface clear it; on a table, points well below the top mark the edge, and crabs only walk where the table has been seen. Things higher than 25 cm (a table top over the floor) don't block crabs, who walk underneath, but throws still hit them. Blocked cells grow by one cell so legs stay clear, and crabs find their way with A*, then cut corners they can see past, and find a new way whenever the map changes. If they're boxed in, they climb straight over.
+
+- **iPhone (ARKit):** on iPhones with LiDAR (Pro models), the scene mesh fills the map every second and also hides crabs behind real things. Other iPhones use ARKit's tracked feature points and found walls, and hide crabs behind people.
+- **Android (ARCore):** ARCore's depth image (from a time-of-flight sensor where the phone has one, otherwise from the camera moving) fills the map a few times a second and hides crabs behind real things. Phones without depth support use ARCore's tracked points and found walls. ARCore is optional in the manifest, so the Play Store still offers the app to every phone.
+
+The iPhone code is `ios/CrabAttack/ARCrab*.swift` (SceneKit); the Android code is `android/app/src/main/java/com/saucyfinn/crabattack/ar/`, with the 3D engine in `ar/scene/` copied from Spitball AR. `.github/workflows/android-build.yml` builds the Android app and runs the map's unit tests on pull requests. AR needs a real phone: it won't run in the iOS Simulator or the Android emulator.
+
 
 All styles, logic, and canvas artwork are in `index.html`. The artwork is drawn with smooth vector shapes and gradients (no image files). The game adapts to portrait phone screens and also supports mouse input. Best score is stored in the browser.
 
