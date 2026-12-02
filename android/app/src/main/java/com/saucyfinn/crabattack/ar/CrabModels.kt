@@ -261,9 +261,13 @@ object CrabModels {
                     add(Geometry.sphere(r * 0.12f, 8), if (k % 2 == 0) t else hex(0x55a630), cos(a) * r * 0.55f, r * 0.6f, sin(a) * r * 0.55f)
                 }
             }
-            ArPrize.Shape.CRACKER -> {
-                add(Geometry.cylinder(0.035, 0.14, 16), c, 0, 0.035, 0, vec3(0, 0, half))
-                for (x in listOf(-1f, 1f)) add(Geometry.cone(0.035, 0.05, 0.06, 16), t, x * 0.1f, 0.035, 0, vec3(0, 0, x * half))
+            ArPrize.Shape.CROWN -> {
+                add(Geometry.tube(0.085, 0.09, 0.05, 32), c, 0, 0.025, 0)
+                add(Geometry.tube(0.088, 0.093, 0.012, 32), t, 0, 0.012, 0)
+                for (k in 0 until 7) {
+                    val a = k / 7f * 2 * PI.toFloat()
+                    add(Geometry.cone(0, 0.022, 0.05, 12), c, cos(a) * 0.087f, 0.075, sin(a) * 0.087f)
+                }
             }
         }
         root.enumerate { it.hitTestable = false }

@@ -138,7 +138,8 @@ class ObstacleGridTest {
         assertFalse("November isn't", ArPrize.isChristmas(11, 30))
         assertEquals(7, ArPrize.beach.size)
         assertEquals(7, ArPrize.christmas.size)
-        assertEquals("Christmas cracker", ArPrize.christmas[0].name)
+        assertEquals("Paper crown", ArPrize.christmas[0].name)
+        assertTrue("pulling a cracker never just gives you another cracker", ArPrize.christmas.none { it.name == "Christmas cracker" })
         // One prize per round, round and round the seven.
         assertEquals(ArPrize.forRound(1), ArPrize.forRound(8))
         assertTrue(ArPrize.list().all { it.uses > 0 && it.hold > 0 && it.radius > 0 })

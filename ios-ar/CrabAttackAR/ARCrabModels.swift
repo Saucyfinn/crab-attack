@@ -278,10 +278,12 @@ enum ARCrabModels {
                 let a = CGFloat(k) / 7 * 2 * .pi
                 add(SCNSphere(radius: r * 0.12), k % 2 == 0 ? t : hex(0x55a630), cos(a) * r * 0.55, r * 0.6, sin(a) * r * 0.55)
             }
-        case .cracker:
-            add(SCNCylinder(radius: 0.035, height: 0.14), c, 0, 0.035, 0, euler: SCNVector3(0, 0, Float.pi / 2))
-            for x: CGFloat in [-1, 1] {
-                add(SCNCone(topRadius: 0.035, bottomRadius: 0.05, height: 0.06), t, x * 0.1, 0.035, 0, euler: SCNVector3(0, 0, Float(x) * Float.pi / 2))
+        case .crown:
+            add(SCNTube(innerRadius: 0.085, outerRadius: 0.09, height: 0.05), c, 0, 0.025, 0)
+            add(SCNTube(innerRadius: 0.088, outerRadius: 0.093, height: 0.012), t, 0, 0.012, 0)
+            for k in 0..<7 {
+                let a = CGFloat(k) / 7 * 2 * .pi
+                add(SCNCone(topRadius: 0, bottomRadius: 0.022, height: 0.05), c, cos(a) * 0.087, 0.075, sin(a) * 0.087)
             }
         }
         return root

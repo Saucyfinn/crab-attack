@@ -252,7 +252,8 @@ ok(x('XMAS')===true&&x('HALLOWEEN')===false&&G.run('XMAS')===false,'the Christma
 ok(x('beachName(1)')==='Pōhutukawa Bay'&&x('beachName(9)')==='Boxing Day Point'&&x('beachName(17)')==='Silent Night Tide'&&x('roundName(1)')==='Christmas Eve'&&x('roundName(24)')==='New Year’s Eve','the beaches and rounds have Christmas names');
 ok(x('rounds.length')===G.run('rounds.length')&&JSON.stringify(x('[1,6,8,16,24].map(n=>hordePlan(n))'))===JSON.stringify(G.run('[1,6,8,16,24].map(n=>hordePlan(n))')),'with exactly the same rounds and hordes');
 ok(x('beachPrizes[0].every((p,i)=>typeof prizeArt[p.name]==="function"&&p.hold===prizes[i].hold&&p.uses===prizes[i].uses)&&beachPrizes[0][6].name==="Pavlova"'),'the first beach has seven Christmas prizes, each with its own art, holding crabs up as long as the prize it replaces');
-ok(x('prizeFor(25).gold&&prizeFor(25).art')==='Christmas cracker','golden Christmas prizes keep their art');
+ok(x('prizeFor(25).gold&&prizeFor(25).art')==='Paper crown','golden Christmas prizes keep their art');
+ok(x('xmasPrizes.every(p=>p.name!=="Christmas cracker")'),'pulling a cracker never just gives you another cracker');
 x('round=8;castle=4;layout={0:{x:100,y:400},6:{x:300,y:420}};layItems();crabs=[{x:200,y:300,kind:"king",t:0,stun:0,hit:0,hurt:true},{x:100,y:300,kind:"crab",t:0,stun:0,hit:0}];draw();round=17;draw()');ok(true,'the Christmas beach, Santa hats, pōhutukawa and fairy lights draw without errors');
 const S={crabAttackPhoneBest:'99',crabAttackBestRound:'12'},Y=load(NEW,S,{crabEdition:'christmas'});ok(Y.run('best')===99&&Y.run('bestRound')===12,'and players keep their saved progress');}
 

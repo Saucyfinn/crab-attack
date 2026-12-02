@@ -134,7 +134,7 @@ enum class ArTowel(val reach: Float, val width: Float, val damage: Int) {
  */
 data class ArPrize(val name: String, val emoji: String, val shape: Shape, val radius: Float, val hold: Double, val uses: Int,
                    val colour: Int, val trim: Int) {
-    enum class Shape { PAIR, LOUNGER, BOX, UMBRELLA, BOARD, WALL, SACK, SLEIGH, REINDEER, BARBIE, PAVLOVA, CRACKER }
+    enum class Shape { PAIR, LOUNGER, BOX, UMBRELLA, BOARD, WALL, SACK, SLEIGH, REINDEER, BARBIE, PAVLOVA, CROWN }
 
     companion object {
         val beach = listOf(
@@ -147,7 +147,8 @@ data class ArPrize(val name: String, val emoji: String, val shape: Shape, val ra
             ArPrize("Picnic hamper", "🧺", Shape.BOX, 0.16f, 1.1, 5, 0xb07a3c, 0xd94f4f),
         )
         val christmas = listOf(
-            ArPrize("Christmas cracker", "🎉", Shape.CRACKER, 0.12f, 0.45, 3, 0xd8282f, 0xf6d36a),
+            // What comes out of the cracker: never just another cracker.
+            ArPrize("Paper crown", "👑", Shape.CROWN, 0.12f, 0.45, 3, 0xffd84a, 0xef4b4b),
             ArPrize("Santa’s sleigh", "🛷", Shape.SLEIGH, 0.30f, 0.5, 6, 0xc81e2a, 0xf6d36a),
             ArPrize("Pressie sack", "🎁", Shape.SACK, 0.16f, 0.8, 5, 0x9a6a3a, 0xd8282f),
             ArPrize("Inflatable reindeer", "🦌", Shape.REINDEER, 0.22f, 0.55, 7, 0x9a6338, 0xe8282f),

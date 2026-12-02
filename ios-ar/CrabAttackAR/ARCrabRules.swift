@@ -162,7 +162,7 @@ enum ARTowel: Int, CaseIterable {
 /// and place it on your floor before a round. A crab that walks into it is held up for a moment; after `uses` crabs
 /// it's used up. Sizes are metres at floor size. Shared with Android (CrabRules.kt).
 struct ARPrize: Equatable {
-    enum Shape { case pair, lounger, box, umbrella, board, wall, sack, sleigh, reindeer, barbie, pavlova, cracker }
+    enum Shape { case pair, lounger, box, umbrella, board, wall, sack, sleigh, reindeer, barbie, pavlova, crown }
     let name: String
     let emoji: String
     let shape: Shape
@@ -182,7 +182,8 @@ struct ARPrize: Equatable {
         ARPrize(name: "Picnic hamper", emoji: "🧺", shape: .box, radius: 0.16, hold: 1.1, uses: 5, colour: 0xb07a3c, trim: 0xd94f4f),
     ]
     static let christmas: [ARPrize] = [
-        ARPrize(name: "Christmas cracker", emoji: "🎉", shape: .cracker, radius: 0.12, hold: 0.45, uses: 3, colour: 0xd8282f, trim: 0xf6d36a),
+        // What comes out of the cracker: never just another cracker.
+        ARPrize(name: "Paper crown", emoji: "👑", shape: .crown, radius: 0.12, hold: 0.45, uses: 3, colour: 0xffd84a, trim: 0xef4b4b),
         ARPrize(name: "Santa’s sleigh", emoji: "🛷", shape: .sleigh, radius: 0.30, hold: 0.5, uses: 6, colour: 0xc81e2a, trim: 0xf6d36a),
         ARPrize(name: "Pressie sack", emoji: "🎁", shape: .sack, radius: 0.16, hold: 0.8, uses: 5, colour: 0x9a6a3a, trim: 0xd8282f),
         ARPrize(name: "Inflatable reindeer", emoji: "🦌", shape: .reindeer, radius: 0.22, hold: 0.55, uses: 7, colour: 0x9a6338, trim: 0xe8282f),
