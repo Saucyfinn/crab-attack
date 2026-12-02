@@ -164,6 +164,11 @@ ok(!r('towel=towels[3];round=5;begin();crabs=[];spawn(0,"king");Object.assign(cr
 r('towel=towels[0]');
 const T=load(NEW,{crabAttackTowel:'2'});ok(T.run('towel.name')==='Bath sheet'&&/aria-checked="true" data-i="2"/.test(T.els['#towels'].innerHTML),'the chosen towel is remembered and shown as selected');
 T.run('state="paused";show("Beach break","","Keep playing")');ok(T.els['#picker'].hidden===true,'towels cannot be swapped mid-round from the pause screen');
+T.run('round=4;score=900;begin();score=1200;state="playing";pause()');
+ok(T.els['#alt'].hidden===false&&T.els['#alt'].textContent==='Home screen','the pause screen offers a way home');
+T.run("$('#alt').onclick()");
+ok(T.run('state')==='home'&&T.run('score')===900&&T.run('round')===4&&T.run('crabs.length')===0,'quitting mid-round goes home, keeping the round and the score it started with');
+ok(/Continue/.test(T.els['#action'].textContent)&&T.els['#alt'].textContent==='Start over'&&T.els['#alt'].hidden===false,'home offers Continue and Start over');
 
 // retry, near-miss, stars, hit-pause, sound
 console.log('Replay features');
