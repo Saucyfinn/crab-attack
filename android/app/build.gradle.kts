@@ -2,6 +2,9 @@ import java.util.Properties
 
 plugins {
     id("com.android.application")
+    // Crash reports from players' phones go to the Crab Attack Firebase project (google-services.json).
+    id("com.google.gms.google-services")
+    id("com.google.firebase.crashlytics")
 }
 
 android {
@@ -50,6 +53,8 @@ android {
 }
 
 dependencies {
+    implementation(platform("com.google.firebase:firebase-bom:35.1.0"))
+    implementation("com.google.firebase:firebase-crashlytics")
     // Crab Attack AR (ar/): the camera, motion tracking, surfaces and depth. Optional, so phones without AR still get the beach game.
     implementation("com.google.ar:core:1.57.0")
     testImplementation("junit:junit:4.13.2")

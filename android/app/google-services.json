@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "579106959056",
+    "project_id": "crab-attack",
+    "storage_bucket": "crab-attack.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:579106959056:android:90cb83cf02eeda50b838d5",
+        "android_client_info": {
+          "package_name": "com.saucyfinn.crabattack"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDlq5nA7_BddFw-2SpA8ULCm7cBaHJmfj4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
