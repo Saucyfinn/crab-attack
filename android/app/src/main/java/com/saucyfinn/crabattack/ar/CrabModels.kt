@@ -185,6 +185,91 @@ object CrabModels {
         })
     }
 
+    private fun hex(v: Int) = Color4.rgb(((v shr 16) and 0xff) / 255.0, ((v shr 8) and 0xff) / 255.0, (v and 0xff) / 255.0)
+
+    /** A prize to put on the floor, about as wide as its `radius` (metres at floor size). It faces +z. */
+    fun prize(p: ArPrize): Node {
+        val root = Node("prize")
+        val c = hex(p.colour); val t = hex(p.trim)
+        val r = p.radius
+        fun add(g: Geometry, col: Color4, x: Number, y: Number, z: Number, euler: Vec3 = Vec3.ZERO): Node {
+            val n = shape(g, col)
+            n.position = vec3(x, y, z)
+            n.euler = euler
+            root.addChild(n)
+            return n
+        }
+        val half = (PI / 2).toFloat()
+        when (p.shape) {
+            ArPrize.Shape.PAIR -> for (x in listOf(-0.035f, 0.035f)) {
+                add(Geometry.box(0.05, 0.012, 0.13), c, x, 0.006, 0)
+                add(Geometry.torus(0.016, 0.004, 16, 6), t, x, 0.016, 0.02, vec3(0, 0, half))
+            }
+            ArPrize.Shape.LOUNGER -> {
+                add(Geometry.box(0.2, 0.02, 0.42), c, 0, 0.08, 0.04)
+                add(Geometry.box(0.2, 0.02, 0.2), t, 0, 0.15, -0.2, vec3(-0.9, 0, 0))
+                for ((x, z) in listOf(-0.09f to 0.2f, 0.09f to 0.2f, -0.09f to -0.15f, 0.09f to -0.15f))
+                    add(Geometry.cylinder(0.006, 0.08, 8), t, x, 0.04, z)
+            }
+            ArPrize.Shape.BOX -> {
+                add(Geometry.box(r * 1.6f, r * 0.9f, r * 1.1f), c, 0, r * 0.45f, 0)
+                add(Geometry.box(r * 1.65f, r * 0.15f, r * 1.15f), t, 0, r * 0.95f, 0)
+            }
+            ArPrize.Shape.UMBRELLA -> {
+                add(Geometry.cylinder(0.008, 0.5, 8), t, 0, 0.25, 0)
+                add(Geometry.cone(0, r, 0.12, 24), c, 0, 0.5, 0)
+                add(Geometry.cylinder(r * 0.35f, 0.004, 24), t, 0, 0.002, 0)
+            }
+            ArPrize.Shape.BOARD -> {
+                add(Geometry.box(0.24, 0.03, r * 2), c, 0, 0.015, 0)
+                add(Geometry.box(0.245, 0.008, 0.05), t, 0, 0.032, r * 0.7f)
+            }
+            ArPrize.Shape.WALL -> {
+                val panels = 6
+                val w = r * 2 / panels
+                for (k in 0 until panels) add(Geometry.box(w, 0.22, 0.01), if (k % 2 == 0) c else t, -r + w * (k + 0.5f), 0.11, 0)
+                for (k in 0..panels) add(Geometry.cylinder(0.006, 0.26, 6), hex(0x8a6a44), -r + w * k, 0.13, 0.008)
+            }
+            ArPrize.Shape.SACK -> {
+                add(Geometry.sphere(r * 0.8f, 20), c, 0, r * 0.85f, 0).scale = vec3(1, 1.15, 1)
+                add(Geometry.torus(r * 0.25f, r * 0.06f, 16, 6), t, 0, r * 1.7f, 0)
+                add(Geometry.box(r * 0.5f, r * 0.5f, r * 0.5f), hex(0x2f9d55), r * 0.2f, r * 1.95f, 0)
+            }
+            ArPrize.Shape.SLEIGH -> {
+                add(Geometry.box(0.22, 0.12, 0.42), c, 0, 0.1, 0)
+                add(Geometry.box(0.22, 0.08, 0.1), c, 0, 0.19, -0.16)
+                for (x in listOf(-0.1f, 0.1f)) add(Geometry.capsule(0.008, 0.5, 8), t, x, 0.02, 0, vec3(half, 0, 0))
+            }
+            ArPrize.Shape.REINDEER -> {
+                add(Geometry.capsule(0.07, 0.3, 14), c, 0, 0.22, 0, vec3(half, 0, 0))
+                for ((x, z) in listOf(-0.05f to 0.09f, 0.05f to 0.09f, -0.05f to -0.09f, 0.05f to -0.09f))
+                    add(Geometry.cylinder(0.018, 0.16, 8), c, x, 0.08, z)
+                add(Geometry.sphere(0.06, 14), c, 0, 0.34, 0.15)
+                add(Geometry.sphere(0.022, 10), t, 0, 0.33, 0.21)
+                for (x in listOf(-0.04f, 0.04f)) add(Geometry.cylinder(0.006, 0.1, 6), hex(0xe9d3a5), x, 0.42, 0.13)
+            }
+            ArPrize.Shape.BARBIE -> {
+                add(Geometry.box(0.36, 0.1, 0.22), c, 0, 0.22, 0)
+                add(Geometry.box(0.3, 0.01, 0.16), t, 0, 0.275, 0)
+                for ((x, z) in listOf(-0.15f to 0.08f, 0.15f to 0.08f, -0.15f to -0.08f, 0.15f to -0.08f))
+                    add(Geometry.cylinder(0.008, 0.17, 6), hex(0x555555), x, 0.085, z)
+            }
+            ArPrize.Shape.PAVLOVA -> {
+                add(Geometry.cylinder(r * 0.9f, r * 0.55f, 24), c, 0, r * 0.275f, 0)
+                for (k in 0 until 7) {
+                    val a = k / 7f * 2 * PI.toFloat()
+                    add(Geometry.sphere(r * 0.12f, 8), if (k % 2 == 0) t else hex(0x55a630), cos(a) * r * 0.55f, r * 0.6f, sin(a) * r * 0.55f)
+                }
+            }
+            ArPrize.Shape.CRACKER -> {
+                add(Geometry.cylinder(0.035, 0.14, 16), c, 0, 0.035, 0, vec3(0, 0, half))
+                for (x in listOf(-1f, 1f)) add(Geometry.cone(0.035, 0.05, 0.06, 16), t, x * 0.1f, 0.035, 0, vec3(0, 0, x * half))
+            }
+        }
+        root.enumerate { it.hitTestable = false }
+        return root
+    }
+
     /** A flat ring lying on the surface: where the castle will go, or where a throw will land. */
     fun ring(radius: Float, colour: Color4): Node {
         val n = Node("ring", Geometry.torus(radius, radius * 0.06, 40, 8).also {

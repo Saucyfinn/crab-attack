@@ -131,6 +131,19 @@ class ObstacleGridTest {
         assertEquals(4, CrabRules.comboMultiplier(9))
     }
 
+    @Test fun prizes() {
+        assertTrue("1 December is Christmas", ArPrize.isChristmas(12, 1))
+        assertTrue("6 January still is", ArPrize.isChristmas(1, 6))
+        assertFalse("7 January isn't", ArPrize.isChristmas(1, 7))
+        assertFalse("November isn't", ArPrize.isChristmas(11, 30))
+        assertEquals(7, ArPrize.beach.size)
+        assertEquals(7, ArPrize.christmas.size)
+        assertEquals("Christmas cracker", ArPrize.christmas[0].name)
+        // One prize per round, round and round the seven.
+        assertEquals(ArPrize.forRound(1), ArPrize.forRound(8))
+        assertTrue(ArPrize.list().all { it.uses > 0 && it.hold > 0 && it.radius > 0 })
+    }
+
     @Test fun towelSwipeDistance() {
         // A swipe from (0, 0) to (100, 0): a crab at (50, 30) is 30 px off it, one at (130, 0) is 30 px past the end.
         assertEquals(30f, CrabGame.segmentDistance(50f, 30f, 0f, 0f, 100f, 0f), 1e-4f)

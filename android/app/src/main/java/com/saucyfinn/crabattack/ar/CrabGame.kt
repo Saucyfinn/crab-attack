@@ -44,6 +44,13 @@ data class Hud(
     val primary: String,
     val secondary: String,
     val canPlace: Boolean,
+    /** Prizes won but not yet on the floor (before a round), and the one being placed. */
+    val tray: List<ArPrize>,
+    val placing: ArPrize?,
+    /** At Christmas a cleared round's prize comes in a cracker: true until it's pulled. */
+    val cracker: Boolean,
+    /** The prize just won, shown on the round's card once it's out of the cracker. */
+    val won: String,
     /** Markers at the screen's edge pointing to crabs you can't see. */
     val arrows: List<EdgeArrow>,
 )
@@ -106,6 +113,18 @@ class CrabGame(private val store: Store, val mode: ArMode = ArMode.BEACH_SPORTS,
     private var hearts = CrabRules.hearts
     private var best = store.getInt(mode.key("crabAR-best"))
     private var paused = false
+
+    // Prizes
+    private val owned = ArrayList<ArPrize>()
+    private class Placed(val prize: ArPrize, val node: Node, val pos: Vec2) {
+        var left = prize.uses
+        val passed = HashSet<Any>()
+    }
+    private val placed = ArrayList<Placed>()
+    private var placing: ArPrize? = null
+    private var won: ArPrize? = null
+    private var crackerClosed = false
+    private var clearedDetail = ""
     private var message = ""
     private var messageUntil = 0.0
     private var title = ""
@@ -148,6 +167,7 @@ class CrabGame(private val store: Store, val mode: ArMode = ArMode.BEACH_SPORTS,
         var popup = false
         var popupAge = 0.0
         var heading = 0f
+        var held = 0.0
     }
     private val crabs = ArrayList<Crab>()
 
@@ -305,7 +325,10 @@ class CrabGame(private val store: Store, val mode: ArMode = ArMode.BEACH_SPORTS,
     private fun startRound(n: Int, fresh: Boolean) {
         clearCrabs()
         round = n
-        if (fresh) { score = 0 }
+        if (fresh) { score = 0; owned.clear(); clearPlaced(returning = false) }
+        placing = null
+        won = null
+        crackerClosed = false
         scoreAtRoundStart = score
         hearts = CrabRules.hearts
         val r = CrabRules.round(n)
@@ -446,9 +469,32 @@ class CrabGame(private val store: Store, val mode: ArMode = ArMode.BEACH_SPORTS,
         val next = CrabRules.round(round + 1)
         title = "Round $round cleared!"
         val unlock = Ammo.entries.firstOrNull { it.unlockRound == round + 1 && CrabRules.lap(round + 1) == 0 }
-        detail = "+$bonus for the castle (${hearts} ❤️ left)\nNext: ${next.name}" + (unlock?.let { "\nNew: ${it.emoji} ${it.label}" } ?: "")
-        primary = "Next round"
+        val rest = "+$bonus for the castle (${hearts} ❤️ left)\nNext: ${next.name}" + (unlock?.let { "\nNew: ${it.emoji} ${it.label}" } ?: "")
+        val prize = ArPrize.forRound(round)
+        owned.add(prize)
+        won = prize
+        clearedDetail = "${prize.name}! It holds up ${prize.uses} crabs: put it on the floor before the next round.\n\n$rest"
+        if (ArPrize.isChristmas()) {
+            crackerClosed = true
+            title = "Pull the cracker!"
+            detail = "Drag across the cracker to see what's inside."
+            primary = "Pull!"
+        } else {
+            title = "Round $round cleared! You won"
+            detail = clearedDetail
+            primary = "Next round"
+        }
         secondary = ""
+    }
+
+    /** Christmas: pull the cracker open to get the round's prize. */
+    fun pullCracker() {
+        if (!crackerClosed) return
+        crackerClosed = false
+        title = "Bang! You won"
+        detail = clearedDetail
+        primary = "Next round"
+        onWarn?.invoke()
     }
 
     private fun gameOver() {
@@ -487,6 +533,8 @@ class CrabGame(private val store: Store, val mode: ArMode = ArMode.BEACH_SPORTS,
             if (c.dead) continue
             if (c.popup) { movePopup(c, dt); continue }
             if (phase != Phase.PLAYING) { animate(c, 0.0); continue }
+            // Held up by a prize: stays put, waving its claws, then carries on.
+            if (c.held > 0) { c.held -= dt; animate(c, dt * 0.15); continue }
             var moved = 0f
             if (c.stun > 0) {
                 c.stun -= dt
@@ -537,6 +585,7 @@ class CrabGame(private val store: Store, val mode: ArMode = ArMode.BEACH_SPORTS,
                 }
             }
             animate(c, moved.toDouble() * dt)
+            holdUp(c)
             if (distance2(c.pos, goal) < CrabRules.castleRadius * s) reachCastle(c)
         }
         crabs.removeAll { it.dead && it.node.parent == null }
@@ -647,6 +696,7 @@ class CrabGame(private val store: Store, val mode: ArMode = ArMode.BEACH_SPORTS,
         aimRing?.isHidden = true
         when (phase) {
             Phase.PLACING -> if (reticleAt != null) place()
+            Phase.READY -> if (placing != null && abs(x - samples.first().x) + abs(y - samples.first().y) < 40 * density) putPrize(x, y)
             Phase.PLAYING -> {
                 swat(prev.x, prev.y, x, y)
                 // A swipe that swatted crabs was the towel; otherwise an upward flick throws.
@@ -891,14 +941,14 @@ class CrabGame(private val store: Store, val mode: ArMode = ArMode.BEACH_SPORTS,
     fun resumePressed() { paused = false }
     fun restartPressed() {
         paused = false
-        if (castle != null) startRound(1, fresh = true)
+        if (castle != null) startRound(1, fresh = true) else owned.clear()
     }
     val isPaused get() = paused
 
     fun primaryPressed() {
         when (phase) {
             Phase.READY -> begin()
-            Phase.CLEARED -> startRound(round + 1, fresh = false)
+            Phase.CLEARED -> if (crackerClosed) pullCracker() else startRound(round + 1, fresh = false)
             Phase.OVER -> { score = scoreAtRoundStart; castle?.scale = Vec3.all(s); startRound(round, fresh = false) }
             else -> {}
         }
@@ -913,6 +963,7 @@ class CrabGame(private val store: Store, val mode: ArMode = ArMode.BEACH_SPORTS,
 
     /** Pick the castle up and build it somewhere else. */
     fun movePressed() {
+        clearPlaced(returning = true)
         clearCrabs()
         castle?.removeFromParent(); castle = null
         scanNode?.removeFromParent(); scanNode = null
@@ -938,7 +989,76 @@ class CrabGame(private val store: Store, val mode: ArMode = ArMode.BEACH_SPORTS,
         val msg = if (phase == Phase.PLACING) message else if (now < messageUntil) message else ""
         onHud?.invoke(Hud(phase, round, r.name, score, best, hearts, alive + (if (phase == Phase.PLAYING) toCome else 0),
             ammo, ready, CrabRules.unlocked(round).size > 1, msg, hint, title, detail, primary, secondary,
-            reticleAt != null, if (phase == Phase.PLAYING) offscreenArrows() else emptyList()))
+            reticleAt != null, if (phase == Phase.READY) owned.toList() else emptyList(), if (phase == Phase.READY) placing else null,
+            phase == Phase.CLEARED && crackerClosed, if (phase == Phase.CLEARED && !crackerClosed) won?.emoji ?: "" else "",
+            if (phase == Phase.PLAYING) offscreenArrows() else emptyList()))
+    }
+
+    // MARK: Prizes
+
+    /** Pick a prize from the tray; the next tap on the floor puts it there. Tapping it again puts it back. */
+    fun selectPrize(index: Int) {
+        if (phase != Phase.READY || index !in owned.indices) return
+        val p = owned[index]
+        placing = if (placing == p) null else p
+        placing?.let { notice("Tap the floor to put down the ${it.name.lowercase()}") }
+    }
+
+    /** Puts the chosen prize on the surface where a tap on the screen points. */
+    private fun putPrize(x: Float, y: Float) {
+        val prize = placing ?: return
+        val g = grid ?: return
+        val (origin, dir) = scene.ray(x, y)
+        if (abs(dir.y) < 0.0001f) return
+        val t = (g.surfaceY - origin.y) / dir.y
+        if (t <= 0) { notice("Point at the floor to put it down"); return }
+        val hit = origin + dir * t
+        val at = Vec2(hit.x, hit.z)
+        val i = g.cellX(at.x); val j = g.cellZ(at.y)
+        if (!g.inside(i, j) || g.isBlocked(i, j) || distance2(at, Vec2(castlePos.x, castlePos.z)) <= CrabRules.castleRadius * s * 1.2f ||
+            (onTable && !g.isWalkable(i, j))) {
+            notice("Can't put it there"); return
+        }
+        val node = CrabModels.prize(prize)
+        node.position = Vec3(at.x, g.surfaceY, at.y)
+        scene.pointOfView?.worldPosition?.let { cam -> node.euler = vec3(0, atan2(cam.x - at.x, cam.z - at.y), 0) }
+        node.scale = Vec3.all(0.01f)
+        node.runAction(Action.scaleTo(s, 0.3).timing(com.saucyfinn.crabattack.ar.scene.Timing.EASE_OUT))
+        scene.root.addChild(node)
+        placed.add(Placed(prize, node, at))
+        owned.remove(prize)
+        placing = null
+        notice("${prize.emoji} Holds up ${prize.uses} crabs")
+        sandPuff(Vec3(at.x, g.surfaceY, at.y), 6)
+    }
+
+    /** A crab that walks into a prize is held up for a moment, once per prize; the prize wears out after its uses. */
+    private fun holdUp(c: Crab) {
+        for (p in placed) {
+            if (p.left <= 0 || c in p.passed) continue
+            if (distance2(c.pos, p.pos) >= (p.prize.radius + c.kind.radius) * s) continue
+            p.passed.add(c)
+            c.held = p.prize.hold * (if (c.kind == CrabKind.KING) 0.5 else 1.0)
+            p.left--
+            p.node.runAction(Action.sequence(Action.scaleTo(s * 1.12f, 0.08), Action.scaleTo(s, 0.12)))
+            if (p.left <= 0) {
+                sandPuff(Vec3(p.pos.x, castlePos.y + 0.05f * s, p.pos.y), 10)
+                p.node.runAction(Action.sequence(Action.group(Action.scaleTo(0.01f, 0.3), Action.fadeOut(0.3)), Action.removeFromParent()))
+                notice("${p.prize.emoji} used up")
+            }
+            break
+        }
+        placed.removeAll { it.left <= 0 }
+    }
+
+    /** Takes the prizes off the floor: back into the tray (moving the castle), or gone (starting over). */
+    private fun clearPlaced(returning: Boolean) {
+        for (p in placed) {
+            p.node.removeFromParent()
+            if (returning && p.left > 0) owned.add(p.prize)
+        }
+        placed.clear()
+        placing = null
     }
 
     // MARK: Crabs you can't see

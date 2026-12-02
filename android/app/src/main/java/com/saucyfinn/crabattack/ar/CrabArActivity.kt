@@ -24,6 +24,7 @@ import android.view.WindowInsetsController
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -56,6 +57,13 @@ class CrabArActivity : Activity() {
     private lateinit var moveButton: Button
     private lateinit var card: LinearLayout
     private lateinit var cardTitle: TextView
+    private lateinit var crackerView: CrackerView
+    private lateinit var wonText: TextView
+    private lateinit var trayBox: LinearLayout
+    private lateinit var trayLabel: TextView
+    private lateinit var trayRow: LinearLayout
+    private var trayShown: List<ArPrize> = emptyList()
+    private var trayPlacing: ArPrize? = null
     private lateinit var cardDetail: TextView
     private lateinit var cardPrimary: Button
     private lateinit var cardSecondary: Button
@@ -240,8 +248,26 @@ class CrabArActivity : Activity() {
         cardDetail = label(15f, bold = false).apply { gravity = Gravity.CENTER; setPadding(0, dp(8), 0, dp(14)) }
         cardPrimary = pill("", primary = true) { game.send { primaryPressed() } }
         cardSecondary = pill("") { game.send { secondaryPressed() } }
+        crackerView = CrackerView { game.send { pullCracker() } }
+        wonText = TextView(this).apply { textSize = 56f; gravity = Gravity.CENTER }
+        card.addView(crackerView, LinearLayout.LayoutParams(dp(220), dp(80)))
+        card.addView(wonText)
         card.addView(cardTitle); card.addView(cardDetail); card.addView(cardPrimary)
         card.addView(cardSecondary, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
+        // Prizes won and not yet on the floor: tap one, then tap the floor where it should go.
+        trayBox = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            background = GradientDrawable().apply { cornerRadius = dp(18).toFloat(); setColor(Color.argb(160, 16, 44, 56)) }
+            visibility = View.GONE
+        }
+        trayLabel = label(12f).apply { gravity = Gravity.CENTER }
+        trayRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        trayBox.addView(trayLabel)
+        trayBox.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(trayRow) },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
+        bottom.addView(trayBox, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(10) })
         bottom.addView(card, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(12) })
 
         pauseCard = LinearLayout(this).apply {
@@ -285,6 +311,10 @@ class CrabArActivity : Activity() {
         placeButton.visibility = if (placing && h.canPlace) View.VISIBLE else View.GONE
         card.visibility = if (h.title.isEmpty() || pausedShown) View.GONE else View.VISIBLE
         cardTitle.text = h.title
+        crackerView.visibility = if (h.cracker) View.VISIBLE else View.GONE
+        wonText.text = h.won
+        wonText.visibility = if (h.won.isEmpty()) View.GONE else View.VISIBLE
+        showTray(h)
         cardDetail.text = h.detail
         cardPrimary.text = h.primary
         cardSecondary.text = h.secondary
@@ -361,6 +391,71 @@ class CrabArActivity : Activity() {
                 }
                 canvas.restore()
             }
+        }
+    }
+
+    private fun showTray(h: Hud) {
+        trayBox.visibility = if (h.tray.isEmpty() || pausedShown) View.GONE else View.VISIBLE
+        trayLabel.text = h.placing?.let { "Tap the floor for the ${it.name.lowercase()}" } ?: "Your prizes: tap one, then tap the floor"
+        if (h.tray == trayShown && h.placing == trayPlacing) return
+        trayShown = h.tray; trayPlacing = h.placing
+        trayRow.removeAllViews()
+        var chosen = false
+        h.tray.forEachIndexed { i, p ->
+            val on = !chosen && p == h.placing
+            if (on) chosen = true
+            trayRow.addView(Button(this).apply {
+                text = p.emoji
+                textSize = 26f
+                contentDescription = p.name
+                stateListAnimator = null
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(14).toFloat()
+                    setColor(if (on) Color.argb(130, 255, 189, 132) else Color.argb(205, 16, 44, 56))
+                    setStroke(dp(2), if (on) CORAL else Color.argb(50, 255, 255, 255))
+                }
+                setOnClickListener { game.send { selectPrize(i) } }
+            }, LinearLayout.LayoutParams(dp(56), dp(56)).apply { marginEnd = dp(8) })
+        }
+    }
+
+    /** A Christmas cracker to pull: drag across it (or tap Pull! below) and it bangs open. */
+    private inner class CrackerView(val onPull: () -> Unit) : View(this@CrabArActivity) {
+        private val red = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(216, 40, 47) }
+        private val gold = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(201, 162, 39) }
+        private val band = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(246, 211, 106) }
+        private val green = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(47, 125, 74) }
+        private val tri = Path()
+        private var startX = 0f
+        private var stretch = 0f
+        private var pulled = false
+
+        override fun onDraw(canvas: Canvas) {
+            val cx = width / 2f; val cy = height / 2f
+            val bw = dp(42) + stretch / 2; val bh = dp(22).toFloat(); val ew = dp(34).toFloat()
+            canvas.drawRoundRect(cx - bw, cy - bh, cx + bw, cy + bh, dp(6).toFloat(), dp(6).toFloat(), red)
+            for (side in listOf(-1f, 1f)) {
+                val x0 = cx + side * bw
+                tri.reset(); tri.moveTo(x0, cy); tri.lineTo(x0 + side * ew, cy - bh - dp(2)); tri.lineTo(x0 + side * ew, cy + bh + dp(2)); tri.close()
+                canvas.drawPath(tri, gold)
+                canvas.drawRect(x0 - side * dp(7) - dp(3.5f), cy - bh - dp(2), x0 - side * dp(7) + dp(3.5f), cy + bh + dp(2), band)
+            }
+            canvas.drawCircle(cx, cy, dp(9).toFloat(), green)
+            canvas.drawCircle(cx, cy, dp(4).toFloat(), band)
+        }
+
+        @SuppressLint("ClickableViewAccessibility")
+        override fun onTouchEvent(e: MotionEvent): Boolean {
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { startX = e.x; pulled = false; parent.requestDisallowInterceptTouchEvent(true) }
+                MotionEvent.ACTION_MOVE -> {
+                    stretch = kotlin.math.min(kotlin.math.abs(e.x - startX), dp(80).toFloat())
+                    if (!pulled && kotlin.math.abs(e.x - startX) > dp(70)) { pulled = true; onPull() }
+                    invalidate()
+                }
+                else -> { stretch = 0f; invalidate() }
+            }
+            return true
         }
     }
 
