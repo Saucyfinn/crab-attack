@@ -41,9 +41,18 @@ class MainActivity : Activity() {
         }
         // Crab Attack AR: the start screen shows "Play in AR" when this phone can run ARCore, and opens it here.
         webView.addJavascriptInterface(ArBridge(), "crabARNative")
+        // Full game, like the iPhone app: the page plays every round when window.crabFullGame is set. Only the web
+        // version stops after round 1. Added before the page loads, so it's there when the game starts.
+        webView.addJavascriptInterface(FullGame(), "crabFullGame")
         setContentView(webView)
         hideSystemBars()
         webView.loadUrl("file:///android_asset/index.html")
+    }
+
+    /** Marks the app as the full game (see index.html's fullGame()); it has nothing to call. */
+    private class FullGame {
+        @JavascriptInterface
+        override fun toString() = "full"
     }
 
     private inner class ArBridge {

@@ -59,7 +59,7 @@ npx wrangler d1 execute crab-attack --remote --command "SELECT utm_source, utm_c
 
 ## Android app
 
-Open the `android/` folder in Android Studio and press Run. Like the iOS app, it shows the game full-screen in a WebView and bundles the repo's `index.html` at build time. From the command line: `cd android && ./gradlew assembleDebug` builds `app/build/outputs/apk/debug/app-debug.apk` (Java 17+ is required; Android Studio's bundled runtime works). Minimum Android version is 8.0.
+Open the `android/` folder in Android Studio and press Run. Like the iOS app, it shows the game full-screen in a WebView and bundles the repo's `index.html` at build time. Like the iPhone app, it's the full game: it adds `window.crabFullGame`, so every round plays (only the web version stops after round 1). If it goes on Google Play, set it as a paid app like the iPhone one, or the full game is free there. From the command line: `cd android && ./gradlew assembleDebug` builds `app/build/outputs/apk/debug/app-debug.apk` (Java 17+ is required; Android Studio's bundled runtime works). Minimum Android version is 8.0.
 
 ## Crab Attack AR
 
