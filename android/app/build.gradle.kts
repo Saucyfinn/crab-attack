@@ -1,22 +1,43 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
 }
 
 android {
     namespace = "com.saucyfinn.crabattack"
-    compileSdk = 35
+    // Google Play only takes new apps that target a recent Android version.
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.saucyfinn.crabattack"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 1
         versionName = "1.0"
+    }
+
+    // Upload key for Google Play, as in Spitball AR. keystore.properties (never committed) holds:
+    // storeFile, storePassword, keyAlias, keyPassword. Without it, release builds are unsigned.
+    val keystoreProps = Properties().apply {
+        val f = rootProject.file("keystore.properties")
+        if (f.exists()) f.inputStream().use { load(it) }
+    }
+    signingConfigs {
+        if (!keystoreProps.getProperty("storePassword").isNullOrBlank()) {
+            create("release") {
+                storeFile = file(keystoreProps.getProperty("storeFile"))
+                storePassword = keystoreProps.getProperty("storePassword")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfigs.findByName("release")?.let { signingConfig = it }
         }
     }
     testOptions {

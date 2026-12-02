@@ -7,3 +7,8 @@ local.properties
 .idea/
 *.iml
 .wrangler/
+
+# Android upload key for Google Play (never committed)
+keystore.properties
+*.jks
+*.keystore
