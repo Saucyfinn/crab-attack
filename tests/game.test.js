@@ -223,6 +223,17 @@ ok(lost.score===26000&&lost.achievements.join()==='first_game,score_500,score_20
 
 // Halloween: from 15 to 31 October, the same rounds with Halloween names, prizes and witch hats
 console.log('Halloween');
+{const X=load(NEW,{},{crabEdition:'christmas'}),x=X.run;
+x("ceremony={p:xmasPrizes[3],crab:{x:0,y:0,t:0},streamers:[],phase:'cheer',pt:0,d:0,t:0};showWonCard()");
+ok(X.els['#wonTitle'].textContent==='Pull the cracker!'&&X.els['#wonGo'].textContent==='Pull!'&&x('ceremony.cracker')===true,'at Christmas the prize comes in a cracker to pull');
+X.els['#wonGo'].onclick();
+ok(X.els['#wonName'].textContent==='Inflatable reindeer'&&X.els['#wonGo'].textContent==='Collect prize'&&x('ceremony.streamers.length')>0,'pulling it goes bang and shows the prize');
+X.els['#wonGo'].onclick();ok(X.els['#won'].hidden===true,'then Collect prize takes it as before');
+x("ceremony={p:xmasPrizes[1],crab:{x:0,y:0,t:0},streamers:[],phase:'cheer',pt:0,d:0,t:0};showWonCard()");
+X.els['#wonPic'].on.pointerdown({clientX:100});X.els['#wonPic'].on.pointermove({clientX:190});
+ok(X.els['#wonName'].textContent==='Santa’s sleigh','dragging across the cracker pulls it too');}
+const P=load(NEW);P.run("ceremony={p:prizes[2],crab:{x:0,y:0,t:0},streamers:[],phase:'cheer',pt:0,d:0,t:0};showWonCard()");
+ok(P.els['#wonName'].textContent==='Chilly bin'&&P.els['#wonGo'].textContent==='Collect prize','the rest of the year the prize shows straight away');
 {const H=load(NEW,{},{crabEdition:'halloween'}),h=H.run;
 ok(h('HALLOWEEN')===true&&G.run('HALLOWEEN')===false,'the Halloween edition can be turned on, and the standard beach stays as it was');
 ok(h('[new Date(2026,9,15),new Date(2026,9,31,23)].every(d=>halloweenSeason(d))&&![new Date(2026,9,14),new Date(2026,10,1),new Date(2027,6,20)].some(d=>halloweenSeason(d))'),'Halloween runs from 15 to 31 October');
