@@ -197,6 +197,96 @@ enum ARCrabModels {
         }
     }()
 
+    private static func hex(_ v: UInt32) -> UIColor {
+        UIColor(red: CGFloat((v >> 16) & 0xff) / 255, green: CGFloat((v >> 8) & 0xff) / 255, blue: CGFloat(v & 0xff) / 255, alpha: 1)
+    }
+
+    /// A prize to put on the floor, about as wide as its `radius` (metres at floor size). It faces +z.
+    static func prize(_ p: ARPrize) -> SCNNode {
+        let root = SCNNode()
+        root.name = "prize"
+        let c = hex(p.colour), t = hex(p.trim)
+        let r = CGFloat(p.radius)
+        func add(_ g: SCNGeometry, _ col: UIColor, _ x: CGFloat, _ y: CGFloat, _ z: CGFloat, euler: SCNVector3 = SCNVector3Zero) {
+            let n = shape(g, col)
+            n.position = SCNVector3(Float(x), Float(y), Float(z))
+            n.eulerAngles = euler
+            root.addChildNode(n)
+        }
+        switch p.shape {
+        case .pair:
+            for x: CGFloat in [-0.035, 0.035] {
+                add(SCNBox(width: 0.05, height: 0.012, length: 0.13, chamferRadius: 0.005), c, x, 0.006, 0)
+                add(SCNTorus(ringRadius: 0.016, pipeRadius: 0.004), t, x, 0.016, 0.02, euler: SCNVector3(0, 0, Float.pi / 2))
+            }
+        case .lounger:
+            add(SCNBox(width: 0.2, height: 0.02, length: 0.42, chamferRadius: 0.005), c, 0, 0.08, 0.04)
+            add(SCNBox(width: 0.2, height: 0.02, length: 0.2, chamferRadius: 0.005), t, 0, 0.15, -0.2, euler: SCNVector3(-0.9, 0, 0))
+            for (x, z) in [(-0.09, 0.2), (0.09, 0.2), (-0.09, -0.15), (0.09, -0.15)] as [(CGFloat, CGFloat)] {
+                add(SCNCylinder(radius: 0.006, height: 0.08), t, x, 0.04, z)
+            }
+        case .box:
+            add(SCNBox(width: r * 1.6, height: r * 0.9, length: r * 1.1, chamferRadius: 0.01), c, 0, r * 0.45, 0)
+            add(SCNBox(width: r * 1.65, height: r * 0.15, length: r * 1.15, chamferRadius: 0.01), t, 0, r * 0.95, 0)
+        case .umbrella:
+            add(SCNCylinder(radius: 0.008, height: 0.5), t, 0, 0.25, 0)
+            add(SCNCone(topRadius: 0, bottomRadius: r, height: 0.12), c, 0, 0.5, 0)
+            add(SCNCylinder(radius: r * 0.35, height: 0.004), t, 0, 0.002, 0)
+        case .board:
+            add(SCNBox(width: 0.24, height: 0.03, length: r * 2, chamferRadius: 0.015), c, 0, 0.015, 0)
+            add(SCNBox(width: 0.245, height: 0.008, length: 0.05, chamferRadius: 0.004), t, 0, 0.032, r * 0.7)
+        case .wall:
+            let panels = 6
+            for k in 0..<panels {
+                let w = r * 2 / CGFloat(panels)
+                add(SCNBox(width: w, height: 0.22, length: 0.01, chamferRadius: 0), k % 2 == 0 ? c : t, -r + w * (CGFloat(k) + 0.5), 0.11, 0)
+            }
+            for k in 0...panels { add(SCNCylinder(radius: 0.006, height: 0.26), hex(0x8a6a44), -r + r * 2 / CGFloat(panels) * CGFloat(k), 0.13, 0.008) }
+        case .sack:
+            let bag = shape(SCNSphere(radius: r * 0.8), c)
+            bag.scale = SCNVector3(1, 1.15, 1)
+            bag.position = SCNVector3(0, Float(r * 0.85), 0)
+            root.addChildNode(bag)
+            add(SCNTorus(ringRadius: r * 0.25, pipeRadius: r * 0.06), t, 0, r * 1.7, 0)
+            add(SCNBox(width: r * 0.5, height: r * 0.5, length: r * 0.5, chamferRadius: 0.004), hex(0x2f9d55), r * 0.2, r * 1.95, 0)
+        case .sleigh:
+            add(SCNBox(width: 0.22, height: 0.12, length: 0.42, chamferRadius: 0.02), c, 0, 0.1, 0)
+            add(SCNBox(width: 0.22, height: 0.08, length: 0.1, chamferRadius: 0.02), c, 0, 0.19, -0.16)
+            for x: CGFloat in [-0.1, 0.1] {
+                add(SCNCapsule(capRadius: 0.008, height: 0.5), t, x, 0.02, 0, euler: SCNVector3(Float.pi / 2, 0, 0))
+            }
+        case .reindeer:
+            let body = shape(SCNCapsule(capRadius: 0.07, height: 0.3), c)
+            body.eulerAngles = SCNVector3(Float.pi / 2, 0, 0)
+            body.position = SCNVector3(0, 0.22, 0)
+            root.addChildNode(body)
+            for (x, z) in [(-0.05, 0.09), (0.05, 0.09), (-0.05, -0.09), (0.05, -0.09)] as [(CGFloat, CGFloat)] {
+                add(SCNCylinder(radius: 0.018, height: 0.16), c, x, 0.08, z)
+            }
+            add(SCNSphere(radius: 0.06), c, 0, 0.34, 0.15)
+            add(SCNSphere(radius: 0.022), t, 0, 0.33, 0.21)
+            for x: CGFloat in [-0.04, 0.04] { add(SCNCylinder(radius: 0.006, height: 0.1), hex(0xe9d3a5), x, 0.42, 0.13) }
+        case .barbie:
+            add(SCNBox(width: 0.36, height: 0.1, length: 0.22, chamferRadius: 0.01), c, 0, 0.22, 0)
+            add(SCNBox(width: 0.3, height: 0.01, length: 0.16, chamferRadius: 0), t, 0, 0.275, 0)
+            for (x, z) in [(-0.15, 0.08), (0.15, 0.08), (-0.15, -0.08), (0.15, -0.08)] as [(CGFloat, CGFloat)] {
+                add(SCNCylinder(radius: 0.008, height: 0.17), hex(0x555555), x, 0.085, z)
+            }
+        case .pavlova:
+            add(SCNCylinder(radius: r * 0.9, height: r * 0.55), c, 0, r * 0.275, 0)
+            for k in 0..<7 {
+                let a = CGFloat(k) / 7 * 2 * .pi
+                add(SCNSphere(radius: r * 0.12), k % 2 == 0 ? t : hex(0x55a630), cos(a) * r * 0.55, r * 0.6, sin(a) * r * 0.55)
+            }
+        case .cracker:
+            add(SCNCylinder(radius: 0.035, height: 0.14), c, 0, 0.035, 0, euler: SCNVector3(0, 0, Float.pi / 2))
+            for x: CGFloat in [-1, 1] {
+                add(SCNCone(topRadius: 0.035, bottomRadius: 0.05, height: 0.06), t, x * 0.1, 0.035, 0, euler: SCNVector3(0, 0, Float(x) * Float.pi / 2))
+            }
+        }
+        return root
+    }
+
     /// A flat ring lying on the surface: where the castle will go, or where a throw will land.
     static func ring(radius: Float, colour: UIColor) -> SCNNode {
         let torus = SCNTorus(ringRadius: CGFloat(radius), pipeRadius: CGFloat(radius * 0.06))

@@ -157,3 +157,47 @@ enum ARTowel: Int, CaseIterable {
         }
     }
 }
+
+/// Prizes, as in the beach game: you win one for each round you clear (at Christmas it comes in a cracker you pull),
+/// and place it on your floor before a round. A crab that walks into it is held up for a moment; after `uses` crabs
+/// it's used up. Sizes are metres at floor size. Shared with Android (CrabRules.kt).
+struct ARPrize: Equatable {
+    enum Shape { case pair, lounger, box, umbrella, board, wall, sack, sleigh, reindeer, barbie, pavlova, cracker }
+    let name: String
+    let emoji: String
+    let shape: Shape
+    let radius: Float
+    let hold: Double
+    let uses: Int
+    let colour: UInt32
+    let trim: UInt32
+
+    static let beach: [ARPrize] = [
+        ARPrize(name: "Jandals", emoji: "🩴", shape: .pair, radius: 0.12, hold: 0.45, uses: 3, colour: 0x2f8fe0, trim: 0xffd34d),
+        ARPrize(name: "Sun lounger", emoji: "🏖️", shape: .lounger, radius: 0.30, hold: 0.5, uses: 6, colour: 0xf2f2f2, trim: 0x4fb8ad),
+        ARPrize(name: "Chilly bin", emoji: "🧊", shape: .box, radius: 0.16, hold: 0.8, uses: 5, colour: 0x3b78d8, trim: 0xffffff),
+        ARPrize(name: "Beach umbrella", emoji: "⛱️", shape: .umbrella, radius: 0.24, hold: 0.55, uses: 7, colour: 0xff6f61, trim: 0xffffff),
+        ARPrize(name: "Boogie board", emoji: "🏄", shape: .board, radius: 0.26, hold: 0.6, uses: 6, colour: 0xffb03b, trim: 0x2e7f95),
+        ARPrize(name: "Windbreak", emoji: "🏳️", shape: .wall, radius: 0.40, hold: 0.6, uses: 9, colour: 0x4fb8ad, trim: 0xfff1ca),
+        ARPrize(name: "Picnic hamper", emoji: "🧺", shape: .box, radius: 0.16, hold: 1.1, uses: 5, colour: 0xb07a3c, trim: 0xd94f4f),
+    ]
+    static let christmas: [ARPrize] = [
+        ARPrize(name: "Christmas cracker", emoji: "🎉", shape: .cracker, radius: 0.12, hold: 0.45, uses: 3, colour: 0xd8282f, trim: 0xf6d36a),
+        ARPrize(name: "Santa’s sleigh", emoji: "🛷", shape: .sleigh, radius: 0.30, hold: 0.5, uses: 6, colour: 0xc81e2a, trim: 0xf6d36a),
+        ARPrize(name: "Pressie sack", emoji: "🎁", shape: .sack, radius: 0.16, hold: 0.8, uses: 5, colour: 0x9a6a3a, trim: 0xd8282f),
+        ARPrize(name: "Inflatable reindeer", emoji: "🦌", shape: .reindeer, radius: 0.22, hold: 0.55, uses: 7, colour: 0x9a6338, trim: 0xe8282f),
+        ARPrize(name: "Barbie", emoji: "🍖", shape: .barbie, radius: 0.22, hold: 0.6, uses: 6, colour: 0x2b2b2b, trim: 0xff7a2f),
+        ARPrize(name: "Tinsel windbreak", emoji: "🎄", shape: .wall, radius: 0.40, hold: 0.6, uses: 9, colour: 0x2f9d55, trim: 0xf6d36a),
+        ARPrize(name: "Pavlova", emoji: "🍰", shape: .pavlova, radius: 0.16, hold: 1.1, uses: 5, colour: 0xfff8ec, trim: 0xd8282f),
+    ]
+
+    /// Christmas runs from 1 December to 6 January, by the phone's date, as in the beach game.
+    static func isChristmas(_ date: Date = Date()) -> Bool {
+        let c = Calendar.current.dateComponents([.month, .day], from: date)
+        return c.month == 12 || (c.month == 1 && (c.day ?? 0) <= 6)
+    }
+    static var list: [ARPrize] { isChristmas() ? christmas : beach }
+    /// The prize for clearing round `n`.
+    static func forRound(_ n: Int) -> ARPrize { list[(n - 1) % list.count] }
+    static func named(_ name: String) -> ARPrize? { (beach + christmas).first { $0.name == name } }
+}

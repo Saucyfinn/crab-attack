@@ -126,3 +126,44 @@ enum class ArTowel(val reach: Float, val width: Float, val damage: Int) {
     BATH_SHEET(2.0f, 56f, 1),
     WET(2.2f, 38f, 2),
 }
+
+/**
+ * Prizes, as in the beach game: you win one for each round you clear (at Christmas it comes in a cracker you pull),
+ * and place it on your floor before a round. A crab that walks into it is held up for a moment; after `uses` crabs
+ * it's used up. Sizes are metres at floor size. Shared with iPhone (ARCrabRules.swift).
+ */
+data class ArPrize(val name: String, val emoji: String, val shape: Shape, val radius: Float, val hold: Double, val uses: Int,
+                   val colour: Int, val trim: Int) {
+    enum class Shape { PAIR, LOUNGER, BOX, UMBRELLA, BOARD, WALL, SACK, SLEIGH, REINDEER, BARBIE, PAVLOVA, CRACKER }
+
+    companion object {
+        val beach = listOf(
+            ArPrize("Jandals", "🩴", Shape.PAIR, 0.12f, 0.45, 3, 0x2f8fe0, 0xffd34d),
+            ArPrize("Sun lounger", "🏖️", Shape.LOUNGER, 0.30f, 0.5, 6, 0xf2f2f2, 0x4fb8ad),
+            ArPrize("Chilly bin", "🧊", Shape.BOX, 0.16f, 0.8, 5, 0x3b78d8, 0xffffff),
+            ArPrize("Beach umbrella", "⛱️", Shape.UMBRELLA, 0.24f, 0.55, 7, 0xff6f61, 0xffffff),
+            ArPrize("Boogie board", "🏄", Shape.BOARD, 0.26f, 0.6, 6, 0xffb03b, 0x2e7f95),
+            ArPrize("Windbreak", "🏳️", Shape.WALL, 0.40f, 0.6, 9, 0x4fb8ad, 0xfff1ca),
+            ArPrize("Picnic hamper", "🧺", Shape.BOX, 0.16f, 1.1, 5, 0xb07a3c, 0xd94f4f),
+        )
+        val christmas = listOf(
+            ArPrize("Christmas cracker", "🎉", Shape.CRACKER, 0.12f, 0.45, 3, 0xd8282f, 0xf6d36a),
+            ArPrize("Santa’s sleigh", "🛷", Shape.SLEIGH, 0.30f, 0.5, 6, 0xc81e2a, 0xf6d36a),
+            ArPrize("Pressie sack", "🎁", Shape.SACK, 0.16f, 0.8, 5, 0x9a6a3a, 0xd8282f),
+            ArPrize("Inflatable reindeer", "🦌", Shape.REINDEER, 0.22f, 0.55, 7, 0x9a6338, 0xe8282f),
+            ArPrize("Barbie", "🍖", Shape.BARBIE, 0.22f, 0.6, 6, 0x2b2b2b, 0xff7a2f),
+            ArPrize("Tinsel windbreak", "🎄", Shape.WALL, 0.40f, 0.6, 9, 0x2f9d55, 0xf6d36a),
+            ArPrize("Pavlova", "🍰", Shape.PAVLOVA, 0.16f, 1.1, 5, 0xfff8ec, 0xd8282f),
+        )
+
+        /** Christmas runs from 1 December to 6 January, by the phone's date, as in the beach game. */
+        fun isChristmas(month: Int, day: Int) = month == 12 || (month == 1 && day <= 6)
+        fun isChristmas(): Boolean {
+            val c = java.util.Calendar.getInstance()
+            return isChristmas(c.get(java.util.Calendar.MONTH) + 1, c.get(java.util.Calendar.DAY_OF_MONTH))
+        }
+        fun list() = if (isChristmas()) christmas else beach
+        /** The prize for clearing round `n`. */
+        fun forRound(n: Int) = list()[(n - 1) % list().size]
+    }
+}

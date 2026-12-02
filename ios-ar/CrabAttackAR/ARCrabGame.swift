@@ -17,16 +17,21 @@ enum Haptics {
 struct ARSavedGame {
     var round: Int
     var score: Int
+    /// Prizes won and not used up (ones on the floor come back, as the floor may be somewhere else next time).
+    var prizes: [ARPrize] = []
 
     static func load(_ mode: ARMode) -> ARSavedGame? {
         let d = UserDefaults.standard
         let r = d.integer(forKey: mode.key("crabAR-savedRound"))
-        return r > 0 ? ARSavedGame(round: r, score: d.integer(forKey: mode.key("crabAR-savedScore"))) : nil
+        let names = (d.string(forKey: mode.key("crabAR-savedPrizes")) ?? "").split(separator: "|").map(String.init)
+        return r > 0 ? ARSavedGame(round: r, score: d.integer(forKey: mode.key("crabAR-savedScore")),
+                                   prizes: names.compactMap(ARPrize.named)) : nil
     }
     static func save(_ game: ARSavedGame?, _ mode: ARMode) {
         let d = UserDefaults.standard
         d.set(game?.round ?? 0, forKey: mode.key("crabAR-savedRound"))
         d.set(game?.score ?? 0, forKey: mode.key("crabAR-savedScore"))
+        d.set((game?.prizes ?? []).map(\.name).joined(separator: "|"), forKey: mode.key("crabAR-savedPrizes"))
     }
 }
 
@@ -52,6 +57,19 @@ struct ARCrabHud: Equatable {
     var canPlace = false
     var lidar = false
     var paused = false
+    /// Prizes won but not yet on the floor (shown before a round), and the one being placed.
+    var tray: [TrayItem] = []
+    var placing: String?
+    /// At Christmas a cleared round's prize comes in a cracker: true until it's pulled.
+    var cracker = false
+    /// The prize just won, shown on the round's card once it's out of the cracker.
+    var won = ""
+
+    struct TrayItem: Equatable, Identifiable {
+        var id: Int
+        var emoji: String
+        var name: String
+    }
     /// Markers at the screen's edge pointing to crabs you can't see.
     var arrows: [Arrow] = []
 
@@ -80,6 +98,7 @@ final class ARCrabGame: NSObject, ObservableObject, ARSCNViewDelegate {
         self.mode = mode
         self.towel = towel
         startAt = saved ?? ARSavedGame(round: 1, score: 0)
+        owned = saved?.prizes ?? []
         super.init()
         best = UserDefaults.standard.integer(forKey: mode.key("crabAR-best"))
     }
@@ -100,6 +119,22 @@ final class ARCrabGame: NSObject, ObservableObject, ARSCNViewDelegate {
     private var hearts = CrabRules.hearts
     private var best = 0
     private var paused = false
+
+    // Prizes
+    private var owned: [ARPrize] = []
+    private final class Placed {
+        let prize: ARPrize
+        let node: SCNNode
+        let pos: SIMD2<Float>
+        var left: Int
+        var passed = Set<ObjectIdentifier>()
+        init(prize: ARPrize, node: SCNNode, pos: SIMD2<Float>) { self.prize = prize; self.node = node; self.pos = pos; left = prize.uses }
+    }
+    private var placed: [Placed] = []
+    private var placing: ARPrize?
+    private var won: ARPrize?
+    private var crackerClosed = false
+    private var clearedDetail = ""
     private var message = ""
     private var messageUntil: TimeInterval = 0
     private var title = "", detail = "", primary = "", secondary = ""
@@ -141,6 +176,7 @@ final class ARCrabGame: NSObject, ObservableObject, ARSCNViewDelegate {
         var popup = false
         var popupAge: TimeInterval = 0
         var heading: Float = 0
+        var held: TimeInterval = 0
         init(node: SCNNode, kind: CrabKind, pos: SIMD2<Float>) { self.node = node; self.kind = kind; self.pos = pos; hp = kind.hp }
     }
     private var crabs: [Crab] = []
@@ -407,7 +443,10 @@ final class ARCrabGame: NSObject, ObservableObject, ARSCNViewDelegate {
     private func startRound(_ n: Int, fresh: Bool) {
         clearCrabs()
         round = n
-        if fresh { score = 0 }
+        if fresh { score = 0; owned.removeAll(); clearPlaced(returning: false) }
+        placing = nil
+        won = nil
+        crackerClosed = false
         scoreAtRoundStart = score
         hearts = CrabRules.hearts
         let r = CrabRules.round(n)
@@ -545,11 +584,35 @@ final class ARCrabGame: NSObject, ObservableObject, ARSCNViewDelegate {
         let next = CrabRules.round(round + 1)
         title = "Round \(round) cleared!"
         let unlock = Ammo.allCases.first { $0.unlockRound == round + 1 && CrabRules.lap(round + 1) == 0 }
-        detail = "+\(bonus) for the castle (\(hearts) ❤️ left)\nNext: \(next.name)" + (unlock.map { "\nNew: \($0.emoji) \($0.label)" } ?? "")
-        primary = "Next round"
+        let rest = "+\(bonus) for the castle (\(hearts) ❤️ left)\nNext: \(next.name)" + (unlock.map { "\nNew: \($0.emoji) \($0.label)" } ?? "")
+        let prize = ARPrize.forRound(round)
+        owned.append(prize)
+        won = prize
+        clearedDetail = "\(prize.name)! It holds up \(prize.uses) crabs: put it on the floor before the next round.\n\n" + rest
+        if ARPrize.isChristmas() {
+            crackerClosed = true
+            title = "Pull the cracker!"
+            detail = "Drag across the cracker to see what's inside."
+            primary = "Pull!"
+        } else {
+            title = "Round \(round) cleared! You won"
+            detail = clearedDetail
+            primary = "Next round"
+        }
         secondary = ""
         saveProgress()
         Haptics.notify(.success)
+    }
+
+    /// Christmas: pull the cracker open to get the round's prize.
+    func pullCracker() {
+        guard crackerClosed else { return }
+        crackerClosed = false
+        title = "Bang! You won"
+        detail = clearedDetail
+        primary = "Next round"
+        Haptics.impact(.heavy)
+        pushHud()
     }
 
     private func gameOver() {
@@ -590,6 +653,8 @@ final class ARCrabGame: NSObject, ObservableObject, ARSCNViewDelegate {
         for c in crabs where !c.dead {
             if c.popup { movePopup(c, dt); continue }
             guard phase == .playing else { animate(c, walked: 0); continue }
+            // Held up by a prize: stays put, waving its claws, then carries on.
+            if c.held > 0 { c.held -= dt; animate(c, walked: dt * 0.15); continue }
             if c.stun > 0 {
                 c.stun -= dt
                 c.pos += c.knock * fdt
@@ -636,6 +701,7 @@ final class ARCrabGame: NSObject, ObservableObject, ARSCNViewDelegate {
                 }
             }
             animate(c, walked: dt)
+            holdUp(c)
             if simd_distance(c.pos, goal) < CrabRules.castleRadius * s { reachCastle(c) }
         }
         crabs.removeAll { $0.dead && $0.node.parent == nil }
@@ -749,6 +815,7 @@ final class ARCrabGame: NSObject, ObservableObject, ARSCNViewDelegate {
             fadeTrail()
             switch phase {
             case .placing: if reticleAt != nil, let first = samples.first, hypot(p.x - first.p.x, p.y - first.p.y) < 20 { place() }
+            case .ready: if placing != nil, let first = samples.first, hypot(p.x - first.p.x, p.y - first.p.y) < 20 { putPrize(at: p) }
             case .playing:
                 swat(from: prev, to: p)
                 // A swipe that swatted crabs was the towel; otherwise an upward flick throws.
@@ -1008,7 +1075,7 @@ final class ARCrabGame: NSObject, ObservableObject, ARSCNViewDelegate {
     func primaryPressed() {
         switch phase {
         case .ready: begin()
-        case .cleared: startRound(round + 1, fresh: false)
+        case .cleared: if crackerClosed { pullCracker(); return } else { startRound(round + 1, fresh: false) }
         case .over: score = scoreAtRoundStart; startRound(round, fresh: false)
         default: break
         }
@@ -1033,6 +1100,7 @@ final class ARCrabGame: NSObject, ObservableObject, ARSCNViewDelegate {
     /// Pick the castle up and build it somewhere else.
     func movePressed() {
         startAt = ARSavedGame(round: round, score: scoreAtRoundStart)
+        clearPlaced(returning: true)
         clearCrabs()
         castle?.removeFromParentNode(); castle = nil
         scanNode?.removeFromParentNode(); scanNode = nil
@@ -1050,7 +1118,7 @@ final class ARCrabGame: NSObject, ObservableObject, ARSCNViewDelegate {
     /// Start the game again from round 1 (from the pause menu).
     func restartPressed() {
         paused = false
-        if castle != nil { startRound(1, fresh: true) } else { startAt = ARSavedGame(round: 1, score: 0) }
+        if castle != nil { startRound(1, fresh: true) } else { startAt = ARSavedGame(round: 1, score: 0); owned.removeAll() }
         saveProgress()
         pushHud()
     }
@@ -1064,7 +1132,9 @@ final class ARCrabGame: NSObject, ObservableObject, ARSCNViewDelegate {
         case .cleared: at = ARSavedGame(round: round + 1, score: score)
         default: at = ARSavedGame(round: round, score: scoreAtRoundStart)
         }
-        ARSavedGame.save(at.round > 1 || at.score > 0 ? at : nil, mode)
+        var keep = at
+        keep.prizes = owned + placed.filter { $0.left > 0 }.map(\.prize)
+        ARSavedGame.save(keep.round > 1 || keep.score > 0 || !keep.prizes.isEmpty ? keep : nil, mode)
     }
 
     /// Leaving for the landing page: save, and stop the camera.
@@ -1096,8 +1166,87 @@ final class ARCrabGame: NSObject, ObservableObject, ARSCNViewDelegate {
         h.message = phase == .placing || now < messageUntil ? message : ""
         h.hint = hint; h.title = title; h.detail = detail; h.primary = primary; h.secondary = secondary
         h.canPlace = reticleAt != nil; h.lidar = Self.lidar; h.paused = paused
+        h.tray = phase == .ready ? owned.enumerated().map { .init(id: $0.offset, emoji: $0.element.emoji, name: $0.element.name) } : []
+        h.placing = phase == .ready ? placing?.name : nil
+        h.cracker = phase == .cleared && crackerClosed
+        h.won = phase == .cleared && !crackerClosed ? (won?.emoji ?? "") : ""
         h.arrows = phase == .playing ? offscreenArrows() : []
         if h != hud { hud = h }
+    }
+
+    // MARK: Prizes
+
+    /// Pick a prize from the tray; the next tap on the floor puts it there. Tapping it again puts it back.
+    func selectPrize(_ index: Int) {
+        guard phase == .ready, owned.indices.contains(index) else { return }
+        let p = owned[index]
+        placing = placing == p ? nil : p
+        if let placing { notice("Tap the floor to put down the \(placing.name.lowercased())") }
+        pushHud()
+    }
+
+    /// Puts the chosen prize on the surface where a tap on the screen points.
+    private func putPrize(at point: CGPoint) {
+        guard let prize = placing, let grid, let view else { return }
+        let near = view.unprojectPoint(SCNVector3(Float(point.x), Float(point.y), 0))
+        let far = view.unprojectPoint(SCNVector3(Float(point.x), Float(point.y), 1))
+        let a = SIMD3<Float>(near.x, near.y, near.z), b = SIMD3<Float>(far.x, far.y, far.z)
+        let d = b - a
+        guard abs(d.y) > 0.0001 else { return }
+        let t = (grid.surfaceY - a.y) / d.y
+        guard t > 0 else { notice("Point at the floor to put it down"); return }
+        let hit = a + d * t
+        let at = SIMD2(hit.x, hit.z)
+        let i = grid.cellX(at.x), j = grid.cellZ(at.y)
+        guard grid.inside(i, j), !grid.isBlocked(i, j), simd_distance(at, SIMD2(castlePos.x, castlePos.z)) > CrabRules.castleRadius * s * 1.2,
+              !onTable || grid.isWalkable(i, j) else {
+            notice("Can't put it there"); Haptics.notify(.error); return
+        }
+        let node = ARCrabModels.prize(prize)
+        node.simdPosition = SIMD3(at.x, grid.surfaceY, at.y)
+        if let cam = view.pointOfView?.simdWorldPosition { node.eulerAngles.y = atan2(cam.x - at.x, cam.z - at.y) }
+        node.simdScale = SIMD3(repeating: 0.01)
+        let grow = SCNAction.scale(to: CGFloat(s), duration: 0.3)
+        grow.timingMode = .easeOut
+        node.runAction(grow)
+        root?.addChildNode(node)
+        placed.append(Placed(prize: prize, node: node, pos: at))
+        if let k = owned.firstIndex(of: prize) { owned.remove(at: k) }
+        placing = nil
+        notice("\(prize.emoji) Holds up \(prize.uses) crabs")
+        Haptics.impact(.medium)
+        sandPuff(SIMD3(at.x, grid.surfaceY, at.y), count: 6)
+        saveProgress()
+        pushHud()
+    }
+
+    /// A crab that walks into a prize is held up for a moment, once per prize; the prize wears out after its uses.
+    private func holdUp(_ c: Crab) {
+        let id = ObjectIdentifier(c)
+        for p in placed where p.left > 0 && !p.passed.contains(id)
+            && simd_distance(c.pos, p.pos) < (p.prize.radius + c.kind.radius) * s {
+            p.passed.insert(id)
+            c.held = p.prize.hold * (c.kind == .king ? 0.5 : 1)
+            p.left -= 1
+            p.node.runAction(.sequence([.scale(to: CGFloat(s * 1.12), duration: 0.08), .scale(to: CGFloat(s), duration: 0.12)]))
+            if p.left <= 0 {
+                sandPuff(SIMD3(p.pos.x, castlePos.y + 0.05 * s, p.pos.y), count: 10)
+                p.node.runAction(.sequence([.group([.scale(to: 0.01, duration: 0.3), .fadeOut(duration: 0.3)]), .removeFromParentNode()]))
+                notice("\(p.prize.emoji) used up")
+            }
+            break
+        }
+        placed.removeAll { $0.left <= 0 }
+    }
+
+    /// Takes the prizes off the floor: back into the tray (moving the castle), or gone (starting over).
+    private func clearPlaced(returning: Bool) {
+        for p in placed {
+            p.node.removeFromParentNode()
+            if returning && p.left > 0 { owned.append(p.prize) }
+        }
+        placed.removeAll()
+        placing = nil
     }
 
     // MARK: Crabs you can't see
