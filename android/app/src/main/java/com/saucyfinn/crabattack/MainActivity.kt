@@ -8,7 +8,11 @@ import android.os.Bundle
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
+import android.content.Intent
+import android.webkit.JavascriptInterface
 import android.webkit.WebView
+import com.google.ar.core.ArCoreApk
+import com.saucyfinn.crabattack.ar.CrabArActivity
 
 /** Shows the bundled web game full-screen. The page handles its own touch input, sound and saved progress. */
 class MainActivity : Activity() {
@@ -35,9 +39,40 @@ class MainActivity : Activity() {
                 insets
             }
         }
+        // Crab Attack AR: the start screen shows "Play in AR" when this phone can run ARCore, and opens it here.
+        webView.addJavascriptInterface(ArBridge(), "crabARNative")
+        // Full game, like the iPhone app: the page plays every round when window.crabFullGame is set. Only the web
+        // version stops after round 1. Added before the page loads, so it's there when the game starts.
+        webView.addJavascriptInterface(FullGame(), "crabFullGame")
         setContentView(webView)
         hideSystemBars()
         webView.loadUrl("file:///android_asset/index.html")
+    }
+
+    /** Marks the app as the full game (see index.html's fullGame()); it has nothing to call. */
+    private class FullGame {
+        @JavascriptInterface
+        override fun toString() = "full"
+    }
+
+    private inner class ArBridge {
+        @JavascriptInterface
+        fun available(): Boolean = try {
+            val a = ArCoreApk.getInstance().checkAvailability(this@MainActivity)
+            a.isSupported || a.isTransient
+        } catch (_: Exception) { false }
+
+        @JavascriptInterface
+        fun start() = startWith(1, 0)
+
+        /** Opens the AR game with the difficulty and towel picked on the start screen (indexes into its modes and towels). */
+        @JavascriptInterface
+        fun startWith(mode: Int, towel: Int) {
+            runOnUiThread {
+                startActivity(Intent(this@MainActivity, CrabArActivity::class.java)
+                    .putExtra(CrabArActivity.EXTRA_MODE, mode).putExtra(CrabArActivity.EXTRA_TOWEL, towel))
+            }
+        }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {

@@ -39,7 +39,7 @@ The iPhone app also uses Game Center (`GameCenter` in `CrabAttackApp.swift`, wit
 The beach dresses up by itself at two times of year, by the player's device date, and goes back to the standard beach afterwards, so no update is needed to switch it on or off. Rounds, hordes and saved progress are the same in every edition. `editionFor()` in `index.html` picks the edition.
 
 - **Halloween, 15–31 October:** Pumpkin Bay, Skull Rock and Haunted Tide under a dusky purple sea, Halloween round names, a witch's hat on every crab (the king crab's replaces his crown), glowing jack-o'-lanterns along the beach, bats over the water, an orange castle flag, and seven Halloween prizes on the first beach (witch's boots, coffin, cauldron, bat umbrella, broomstick, graveyard fence, jack-o'-lantern), each blocking crabs exactly like the prize it replaces.
-- **Christmas, 1 December – 6 January:** a Kiwi summer Christmas with Pōhutukawa Bay, Boxing Day Point and Silent Night Tide, Christmas round names, Santa hats on every crab (the king crab's replaces his crown), pōhutukawa in flower, fairy lights and a star on the sandcastle, and seven Christmas prizes on the first beach (cracker, Santa's sleigh, pressie sack, inflatable reindeer, barbie, tinsel windbreak, pavlova).
+- **Christmas, 1 December – 6 January:** a Kiwi summer Christmas with Pōhutukawa Bay, Boxing Day Point and Silent Night Tide, Christmas round names, Santa hats on every crab (the king crab's replaces his crown), pōhutukawa in flower, fairy lights and a star on the sandcastle, and seven Christmas prizes on the first beach (paper crown, Santa's sleigh, pressie sack, inflatable reindeer, barbie, tinsel windbreak, pavlova).
 
 To see an edition at any time, add `?halloween`, `?christmas` or `?standard` to the address (`?nohalloween` and `?nochristmas` also give the standard beach); `window.crabEdition` set to `'halloween'`, `'christmas'` or `'standard'` overrides both. Both editions are in version 1.3.
 
@@ -59,9 +59,43 @@ npx wrangler d1 execute crab-attack --remote --command "SELECT utm_source, utm_c
 
 ## Android app
 
-Open the `android/` folder in Android Studio and press Run. Like the iOS app, it shows the game full-screen in a WebView and bundles the repo's `index.html` at build time. From the command line: `cd android && ./gradlew assembleDebug` builds `app/build/outputs/apk/debug/app-debug.apk` (Java 17+ is required; Android Studio's bundled runtime works). Minimum Android version is 8.0.
+Open the `android/` folder in Android Studio and press Run. Like the iOS app, it shows the game full-screen in a WebView and bundles the repo's `index.html` at build time. Like the iPhone app, it's the full game: it adds `window.crabFullGame`, so every round plays (only the web version stops after round 1). If it goes on Google Play, set it as a paid app like the iPhone one, or the full game is free there. From the command line: `cd android && ./gradlew assembleDebug` builds `app/build/outputs/apk/debug/app-debug.apk` (Java 17+ is required; Android Studio's bundled runtime works). Minimum Android version is 8.0.
 
-## Development
+## Crab Attack AR
+
+An AR game in the style of Spitball AR: your sandcastle stands on your real floor or table and crabs scuttle in round your furniture.
+
+- **iPhone: a separate app with its own Xcode project.** Crab Attack AR lives in `ios-ar/`: open `ios-ar/CrabAttackAR.xcodeproj` (its only scheme is CrabAttackAR). It has its own bundle ID (`com.saucyfinn.CrabAttackAR`), home-screen name, icon and App Store record, and only installs on iPhones with ARKit (`UIRequiredDeviceCapabilities`). Crab Attack's project in `ios/` doesn't include it. `.github/workflows/ios-ar-build.yml` builds it for pull requests. `.github/workflows/app-store-ar.yml` uploads it to App Store Connect and TestFlight with the same API key and release scripts as Crab Attack. To turn it on, create the app record in App Store Connect (Apps → + → New App, bundle ID `com.saucyfinn.CrabAttackAR`), then set the `CRAB_AR_APP` repository variable to `on`. Its icon is Crab Attack's crab inside camera viewfinder corners, with an AR badge.
+- **Android: inside the Crab Attack app.** The start screen shows **🦀 Play in AR** on phones that can run ARCore (`window.crabARNative`). The web game has no AR.
+
+**Landing page and pausing.** The iPhone app opens on a landing page like the beach game's start screen. It has a 🦀 header, a difficulty picker (Sunbathing, Beach sports, Lifeguard) and a towel picker with Reach, Width and Power bars. **Let's play** becomes **Continue · Round N** when a game was left part-way, with **Start over** under it. A best-score line sits at the bottom, 📳 turns vibration on and off (the AR game has no sounds yet), and **?** opens a how-to guide. Each difficulty keeps its own best score, best round and saved game. In the game, **Ⅱ** pauses with **Resume**, **🏠 Home page** and **Start over**. On Android the beach game's start screen is the landing page: the AR game uses the difficulty and towel picked there, and **🏠 Home page** goes back to it.
+
+Difficulty scales crabs per surge, the gap between surges and crab speed: Sunbathing ×0.75, ×1.4, ×0.85; Lifeguard ×1.1, ×0.85, ×1.05. Towels set how far from the phone a swat reaches, how wide it hits, and how hard: Beach towel 2.5 m, 40 pt; Pool towel 3.5 m, 28 pt; Bath sheet 2 m, 56 pt; Wet towel 2.2 m, 38 pt, and one swat clears a shell crab.
+
+**Prizes.** As in the beach game, each cleared round wins a prize: jandals, sun lounger, chilly bin, beach umbrella, boogie board, windbreak, picnic hamper. From 1 December to 6 January it's the Christmas set instead (paper crown, Santa's sleigh, pressie sack, inflatable reindeer, barbie, tinsel windbreak, pavlova), and the prize comes in a Christmas cracker: drag across it, or tap **Pull!**, to open it. Before a round, tap a prize in the tray, then tap the floor to put it there as a 3D object. A crab that walks into it is held up for a moment (half as long for kings), once per prize. Each prize wears out after its uses, 3 to 9 crabs as in the beach game. Prizes still in the tray are kept with the saved game; **🏰 Move** and leaving put ones on the floor back in the tray. The beach game's prize card also opens a cracker at Christmas.
+
+**How it plays.** Point the phone at the floor or a table and tap to build the castle (a table gets a small tabletop beach, 35% size). The side of the castle away from you is the sea. Before each round, walk round so the phone can see the room; the crabs' map of your furniture builds itself in the background (**🏰 Move** builds the castle somewhere else). Swipe across crabs to swat them with your towel, as in the beach game, or flick up to throw: harder goes further, a sideways flick curves the throw, and a white ring shows where it will land while your finger is down. Crabs you can't see get a 🦀 marker at the edge of the screen pointing the way to turn (👑 for a king, with a count when several are together), and a wave starting out of view says which way it's coming from ("Crabs coming from behind you!") with a buzz. Three crabs reaching the castle ends the game; **Retry round** or **Start over**.
+
+| Round | Crabs | New |
+|---|---|---|
+| 1 Beach day | 3 surges × 4 | jandals |
+| 2 Incoming tide | 3 × 5 | wet sand: faster crabs |
+| 3 Both sides | 4 × 5 | shell crabs (two hits), beach ball (bounces twice, through up to three crabs) |
+| 4 Crab parade | 4 × 6 | jumpy crabs hop sideways |
+| 5 Diving crabs | 5 × 6 | king crabs (five hits), water bomb (splashes everything within 25 cm, 4 s recharge) |
+| 6 Pop-up crabs | 16 pop-ups | hit them before they duck |
+| 7 Crab train | 6 × 7 | single file |
+| 8 Last tide | 6 × 7 | two kings in the last two surges |
+
+After round 8 the rounds come round again with 25% more crabs and 8% more speed each lap. Kills within 1.5 s build a combo (up to ×4); each cleared round adds 100 plus 100 per heart left. Best score is kept on the device.
+
+**How crabs find their way.** Both apps keep a 120 × 120 grid of 5 cm cells round the castle (`ARCrabGrid.swift`, `ObstacleGrid.kt`, the same rules). Depth points between 5 cm and 25 cm above the surface block a cell; points on the surface clear it; on a table, points well below the top mark the edge, and crabs only walk where the table has been seen. Things higher than 25 cm (a table top over the floor) don't block crabs, who walk underneath, but throws still hit them. Blocked cells grow by one cell so legs stay clear, and crabs find their way with A*, then cut corners they can see past, and find a new way whenever the map changes. If they're boxed in, they climb straight over.
+
+- **iPhone (ARKit):** on iPhones with LiDAR (Pro models), the scene mesh fills the map every second and also hides crabs behind real things. Other iPhones use ARKit's tracked feature points and found walls, and hide crabs behind people.
+- **Android (ARCore):** ARCore's depth image (from a time-of-flight sensor where the phone has one, otherwise from the camera moving) fills the map a few times a second and hides crabs behind real things. Phones without depth support use ARCore's tracked points and found walls. ARCore is optional in the manifest, so the Play Store still offers the app to every phone.
+
+The iPhone code is `ios-ar/CrabAttackAR/` (SceneKit); the Android code is `android/app/src/main/java/com/saucyfinn/crabattack/ar/`, with the 3D engine in `ar/scene/` copied from Spitball AR. `.github/workflows/android-build.yml` builds the Android app and runs the map's unit tests on pull requests. AR needs a real phone: it won't run in the iOS Simulator or the Android emulator.
+
 
 All styles, logic, and canvas artwork are in `index.html`. The artwork is drawn with smooth vector shapes and gradients (no image files). The game adapts to portrait phone screens and also supports mouse input. Best score is stored in the browser.
 

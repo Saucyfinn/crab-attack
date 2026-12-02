@@ -1,0 +1,41 @@
+# Builds the Android app and runs its unit tests (Crab Attack AR's room map and pathfinding) for pull requests that
+# change the game or the Android app, so Kotlin errors show up before merging.
+name: Android build check
+
+on:
+  pull_request:
+    paths: [index.html, 'android/**', .github/workflows/android-build.yml]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      # GitHub's Ubuntu runners come with the Android SDK (ANDROID_HOME); Gradle fetches the platform it needs.
+      - name: Build and test
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon testDebugUnitTest assembleDebug
+
+      - name: Keep the test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-test-report
+          path: android/app/build/reports/tests/
+          if-no-files-found: ignore
+
+      - name: Keep the debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: crab-attack-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk

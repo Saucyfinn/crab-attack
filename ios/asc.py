@@ -7,7 +7,8 @@ import json, os, time, urllib.request
 import jwt
 
 API = 'https://api.appstoreconnect.apple.com'
-BUNDLE_ID = 'com.saucyfinn.CrabAttack'
+# Which app: Crab Attack, or Crab Attack AR when app-store-ar.yml sets ASC_BUNDLE_ID.
+BUNDLE_ID = os.environ.get('ASC_BUNDLE_ID') or 'com.saucyfinn.CrabAttack'
 _pem = None
 
 
